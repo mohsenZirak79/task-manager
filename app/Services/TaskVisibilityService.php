@@ -240,6 +240,8 @@ class TaskVisibilityService
                     ]);
                     $query->where(fn (Builder $transfer) => $transfer->whereNull('transferred_at')
                         ->orWhereHas('participantRecords', fn (Builder $p) => $p->where('user_id', $actor->id)->where('role', TaskParticipantRole::Assignee->value)));
+                    $query->where(fn (Builder $start) => $start->where('status', '!=', TaskStatus::ReadyToStart->value)
+                        ->orWhere(fn (Builder $assignee) => $this->whereParticipant($assignee, $actor, [TaskParticipantRole::Assignee])));
                     if (! $manageAll) {
                         $query->where(function (Builder $query) use ($actor): void {
                             $query->where('created_by', $actor->id)

@@ -18,6 +18,12 @@ class TaskResource extends JsonResource
         $request->user()?->loadMissing('accessRoles.permissions');
 
         $actions = $this->allowedActions($request);
+        $attentionActions = $actions;
+        if ($this->submission_type !== TaskSubmissionType::Assignment
+            && $this->status === TaskStatus::ReadyToStart
+            && ! $this->assignees->contains('id', $request->user()->id)) {
+            unset($attentionActions['start'], $attentionActions['change_status']);
+        }
 
         return [
             'id' => $this->id,
@@ -82,7 +88,7 @@ class TaskResource extends JsonResource
                 fn () => TaskWorkflowHistoryResource::collection($this->workflowHistory),
             ),
             'allowed_actions' => $actions,
-            'requires_action' => $actions['acknowledge'] || ($this->status === TaskStatus::RevisionRequested && $actions['submit']) || in_array(true, array_intersect_key($actions, array_flip(['approve', 'reject', 'request_revision', 'approve_assignment', 'request_assignment_revision', 'start', 'update_progress', 'update_planning_progress', 'request_completion', 'approve_completion', 'reject_completion', 'change_status', 'close'])), true),
+            'requires_action' => $actions['acknowledge'] || ($this->status === TaskStatus::RevisionRequested && $actions['submit']) || in_array(true, array_intersect_key($attentionActions, array_flip(['approve', 'reject', 'request_revision', 'approve_assignment', 'request_assignment_revision', 'start', 'update_progress', 'update_planning_progress', 'request_completion', 'approve_completion', 'reject_completion', 'change_status', 'close'])), true),
             'registered_at' => $this->registered_at?->toISOString(),
             'started_at' => $this->started_at?->toISOString(),
             'completion_requested_at' => $this->completion_requested_at?->toISOString(),

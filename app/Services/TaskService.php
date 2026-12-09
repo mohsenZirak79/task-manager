@@ -701,7 +701,7 @@ class TaskService
     private function ensureSelectedUsersRemainValid(Task $task, User $actor, array $participantIds): void
     {
         $assigneeIds = $task->participantRecords()->where('role', TaskParticipantRole::Assignee->value)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
-        $otherParticipantIds = $task->participantRecords()->where('role', '!=', TaskParticipantRole::Assignee->value)->pluck('user_id')->all();
+        $otherParticipants = $task->participantRecords()->where('role', '!=', TaskParticipantRole::Assignee->value)->get();
         $selectedIds = collect($participantIds)
             ->push($task->requester_id, $task->financial_provider_user_id, $task->equipment_provider_user_id)
             ->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
@@ -718,7 +718,12 @@ class TaskService
             $this->ensureAssignmentAssignee($assigneeIds, $actor);
         }
 
-        $otherIds = collect($otherParticipantIds)->push($task->requester_id, $task->financial_provider_user_id, $task->equipment_provider_user_id)->filter()->map(fn ($id) => (int) $id)->unique()->all();
+        $otherIds = $otherParticipants
+            ->reject(fn ($participant) => $task->submission_type === TaskSubmissionType::Request
+                && in_array($participant->role, [TaskParticipantRole::Follower, TaskParticipantRole::Supervisor], true)
+                && in_array((int) $participant->user_id, $assigneeIds, true))
+            ->pluck('user_id')->push($task->requester_id, $task->financial_provider_user_id, $task->equipment_provider_user_id)
+            ->filter()->map(fn ($id) => (int) $id)->unique()->all();
         if (! $actor->isSuperAdmin() && array_diff($otherIds, $this->allowedUserIds($actor)) !== []) {
             throw new HttpException(403, 'یکی از کاربران انتخاب‌شده خارج از محدوده سازمانی مجاز است.');
         }
@@ -819,8 +824,10 @@ class TaskService
 
     private function ensureOrganizationParticipants(User $actor, array $data): void
     {
+        $requestAssigneeIds = [];
         if (($data['submission_type'] ?? null) === TaskSubmissionType::Request->value) {
-            $this->ensureRequestAssignees($actor, $data['assignee_ids'] ?? []);
+            $requestAssigneeIds = array_map('intval', $data['assignee_ids'] ?? []);
+            $this->ensureRequestAssignees($actor, $requestAssigneeIds);
         }
 
         if ($actor->isSuperAdmin()) {
@@ -836,7 +843,9 @@ class TaskService
         foreach ($fields as $field) {
             $values = is_array($data[$field] ?? null) ? $data[$field] : [$data[$field] ?? null];
             foreach (array_filter($values, fn ($value) => $value !== null) as $userId) {
-                if (! in_array((int) $userId, $allowed, true)) {
+                $isRequestAssignee = in_array($field, ['follower_ids', 'supervisor_ids'], true)
+                    && in_array((int) $userId, $requestAssigneeIds, true);
+                if (! $isRequestAssignee && ! in_array((int) $userId, $allowed, true)) {
                     throw new HttpException(403, 'انتخاب کاربر خارج از شاخه سازمانی مجاز نیست.');
                 }
             }

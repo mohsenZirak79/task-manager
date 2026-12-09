@@ -109,6 +109,26 @@ class DashboardTest extends TestCase
         $this->getJson('/api/v1/dashboard?projects_page=0&projects_per_page=101')->assertUnprocessable();
     }
 
+    public function test_ready_request_needs_the_assignee_to_act_even_when_the_sender_can_change_status(): void
+    {
+        $sender = User::factory()->admin()->create();
+        $assignee = User::factory()->create();
+        $task = $this->task($sender, ['submission_type' => 'request', 'status' => 'ready_to_start']);
+        $task->participantRecords()->create(['user_id' => $assignee->id, 'role' => 'assignee']);
+
+        foreach ([[$sender, false], [$assignee, true]] as [$actor, $requiresAction]) {
+            Sanctum::actingAs($actor);
+            $this->getJson('/api/v1/tasks/'.$task->id)->assertOk()
+                ->assertJsonPath('data.task.requires_action', $requiresAction);
+            $scope = $requiresAction ? 'assigned_to_me' : 'created_by_me';
+            $this->getJson('/api/v1/tasks?submission_type=request&scope='.$scope)->assertOk()
+                ->assertJsonPath('data.items.0.requires_action', $requiresAction);
+            $this->getJson('/api/v1/dashboard')->assertOk()
+                ->assertJsonPath('data.cards.active_requests.count', 1)
+                ->assertJsonPath('data.cards.active_requests.action_required_count', (int) $requiresAction);
+        }
+    }
+
     public function test_all_enum_statuses_are_distinct_and_requests_have_separate_card(): void
     {
         $actor = User::factory()->create();

@@ -80,6 +80,20 @@ class WorkflowRulesTest extends TestCase
         $this->postJson('/api/v1/tasks', [...$this->payload($actor, $child), 'follower_ids' => [$peer->id]])->assertForbidden();
     }
 
+    public function test_request_assignee_can_also_follow_and_supervise_even_if_only_eligible_as_recipient(): void
+    {
+        [, $actor, $peer, , $child] = $this->tree();
+        Sanctum::actingAs($actor);
+        $payload = [...$this->payload($actor, $peer), 'follower_ids' => [$peer->id], 'supervisor_ids' => [$peer->id]];
+        $id = $this->postJson('/api/v1/tasks', $payload)->assertCreated()->json('data.task.id');
+        $this->patchJson("/api/v1/tasks/$id", ['submit' => true])->assertOk()
+            ->assertJsonPath('data.task.followers.0.id', $peer->id)
+            ->assertJsonPath('data.task.supervisors.0.id', $peer->id);
+
+        $this->postJson('/api/v1/tasks', [...$payload, 'assignee_ids' => [$child->id]])->assertForbidden();
+        $this->postJson('/api/v1/tasks', [...$payload, 'financial_provider_user_id' => $peer->id])->assertForbidden();
+    }
+
     public function test_request_edit_and_final_submission_revalidate_direction_without_changing_old_visibility(): void
     {
         [$root, $actor, $peer, $same, $child] = $this->tree();
