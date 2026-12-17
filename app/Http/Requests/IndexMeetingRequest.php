@@ -23,6 +23,7 @@ class IndexMeetingRequest extends FormRequest
             'actor_role' => ['nullable', Rule::in(['creator', 'chairman', 'secretary', 'attendee'])],
             'status' => ['nullable', Rule::enum(MeetingStatus::class)],
             ...$this->dateRangeRules('from_date', 'to_date'),
+            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'longest_duration', 'shortest_duration'])],
             ...$this->paginationRules(),
         ];
     }

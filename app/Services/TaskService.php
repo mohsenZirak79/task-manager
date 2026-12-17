@@ -113,6 +113,8 @@ class TaskService
         ListFilters::dateRange($query, $filters, 'tasks.due_date', 'due_from', 'due_to');
         ListFilters::dateRange($query, $filters, 'tasks.created_at', 'created_from', 'created_to', true);
         match ($filters['sort'] ?? 'newest') {
+            'earliest_due' => $query->orderBy('due_date')->latest('tasks.id'),
+            'latest_due' => $query->orderByDesc('due_date')->latest('tasks.id'),
             'oldest' => $query->oldest('tasks.created_at')->oldest('tasks.id'),
             'longest_duration' => $query->orderByDesc('duration_minutes')->latest('tasks.id'),
             'shortest_duration' => $query->orderBy('duration_minutes')->latest('tasks.id'),

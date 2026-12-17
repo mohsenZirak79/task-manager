@@ -27,6 +27,7 @@ class IndexReportRequest extends FormRequest
             'recipient_user_id' => ['nullable', 'integer', 'min:1', 'exists:users,id'],
             'tag_id' => ['nullable', 'integer', 'min:1', 'exists:tags,id'],
             ...$this->dateRangeRules('created_from', 'created_to'),
+            'sort' => ['nullable', Rule::in(['newest', 'oldest'])],
             ...$this->paginationRules(),
         ];
     }

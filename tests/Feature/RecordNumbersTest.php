@@ -32,18 +32,18 @@ class RecordNumbersTest extends TestCase
         $request = Task::create(['title' => 'Request', 'created_by' => $user->id, 'requester_id' => $user->id, 'submission_type' => 'request', 'status' => 'draft']);
         $report = Report::create(['title' => 'Report', 'short_description' => 'Summary', 'description' => 'Details', 'recipient_user_id' => $user->id, 'created_by' => $user->id, 'status' => 'draft']);
         $meeting = Meeting::create(['title' => 'Meeting', 'created_by' => $user->id, 'status' => 'draft']);
-        $this->assertSame('rqst050528001', $task->task_number);
-        $this->assertSame('rqst050528002', $request->task_number);
+        $this->assertSame('tsk050528001', $task->task_number);
+        $this->assertSame('tsk050528002', $request->task_number);
         $this->assertSame('rpt050528001', $report->report_number);
-        $this->assertSame('mtg050528001', $meeting->meeting_number);
+        $this->assertSame('met050528001', $meeting->meeting_number);
         $task->update(['title' => 'Changed']);
-        $this->assertSame('rqst050528001', $task->fresh()->task_number);
+        $this->assertSame('tsk050528001', $task->fresh()->task_number);
         $this->travel(1)->days();
-        $this->assertSame('rqst050529001', app(RecordNumberService::class)->next('rqst', now()));
+        $this->assertSame('tsk050529001', app(RecordNumberService::class)->next('tsk', now()));
         Sanctum::actingAs($user);
-        $this->getJson("/api/v1/tasks/{$task->id}")->assertOk()->assertJsonPath('data.task.task_number', 'rqst050528001');
-        $this->getJson("/api/v1/meetings/{$meeting->id}")->assertOk()->assertJsonPath('data.meeting.meeting_number', 'mtg050528001');
-        $task->task_number = 'rqst050528999';
+        $this->getJson("/api/v1/tasks/{$task->id}")->assertOk()->assertJsonPath('data.task.task_number', 'tsk050528001');
+        $this->getJson("/api/v1/meetings/{$meeting->id}")->assertOk()->assertJsonPath('data.meeting.meeting_number', 'met050528001');
+        $task->task_number = 'tsk050528999';
         $this->expectException(\LogicException::class);
         $task->save();
     }

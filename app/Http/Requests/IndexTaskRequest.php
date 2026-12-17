@@ -31,7 +31,7 @@ class IndexTaskRequest extends FormRequest
             ...$this->numberRangeRules('duration_minutes_min', 'duration_minutes_max'),
             ...$this->numberRangeRules('financial_estimated_cost_min', 'financial_estimated_cost_max', false),
             ...$this->numberRangeRules('equipment_estimated_cost_min', 'equipment_estimated_cost_max', false),
-            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'longest_duration', 'shortest_duration', 'highest_progress', 'lowest_progress'])],
+            'sort' => ['nullable', Rule::in(['earliest_due', 'latest_due', 'newest', 'oldest', 'longest_duration', 'shortest_duration', 'highest_progress', 'lowest_progress'])],
             ...$this->paginationRules(),
         ];
     }

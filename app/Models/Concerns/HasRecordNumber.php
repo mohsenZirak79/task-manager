@@ -11,9 +11,9 @@ trait HasRecordNumber
     {
         static::creating(function (Model $model): void {
             [$column, $prefix] = match ($model->getTable()) {
-                'tasks' => ['task_number', 'rqst'],
+                'tasks' => ['task_number', 'tsk'],
                 'reports' => ['report_number', 'rpt'],
-                'meetings' => ['meeting_number', 'mtg'],
+                'meetings' => ['meeting_number', 'met'],
             };
             $model->{$column} = app(RecordNumberService::class)->next($prefix, $model->created_at ?? now());
         });

@@ -93,7 +93,14 @@ class MeetingService
             });
         }
 
-        return $query->orderByDesc('meeting_date')->latest('meetings.id')
+        match ($filters['sort'] ?? 'newest') {
+            'oldest' => $query->orderBy('meeting_date')->oldest('meetings.id'),
+            'longest_duration' => $query->orderByDesc('duration_minutes')->latest('meetings.id'),
+            'shortest_duration' => $query->orderBy('duration_minutes')->latest('meetings.id'),
+            default => $query->orderByDesc('meeting_date')->latest('meetings.id'),
+        };
+
+        return $query
             ->paginate((int) ($filters['per_page'] ?? 15), ['*'], 'page', (int) ($filters['page'] ?? 1));
     }
 

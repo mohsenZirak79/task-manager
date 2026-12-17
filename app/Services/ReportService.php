@@ -81,6 +81,8 @@ class ReportService
         }
         ListFilters::dateRange($query, $filters, 'reports.created_at', 'created_from', 'created_to', true);
 
+        $query->reorder()->orderBy('reports.created_at', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')->orderBy('reports.id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc');
+
         return $query->paginate((int) ($filters['per_page'] ?? 15), ['*'], 'page', (int) ($filters['page'] ?? 1));
     }
 
