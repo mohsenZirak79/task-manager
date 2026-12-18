@@ -39,9 +39,13 @@ class ChatTest extends TestCase
         Sanctum::actingAs($bob);
         $this->postJson($url, ['member_ids' => [$alice->id]])->assertOk()->assertJsonPath('id', $id);
         $this->getJson($url)->assertOk()->assertJsonPath('data.0.unread_count', 1);
+        $this->getJson('/api/v1/chat/unread')->assertOk()->assertJsonPath('has_unread', true);
         $this->getJson("$url/$id/messages")->assertOk()->assertJsonPath('items.0.body', 'سلام');
+        $this->postJson("$url/$id/messages", ['body' => 'سلام 😊', 'reply_to_id' => $message])
+            ->assertCreated()->assertJsonPath('item.reply_to.id', $message);
         $this->postJson("$url/$id/read", ['message_id' => $message])->assertOk();
         $this->getJson($url)->assertOk()->assertJsonPath('data.0.unread_count', 0);
+        $this->getJson('/api/v1/chat/unread')->assertOk()->assertJsonPath('has_unread', false);
 
         Sanctum::actingAs($outsider);
         $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
@@ -66,6 +70,8 @@ class ChatTest extends TestCase
         $message = $this->postJson("$url/$direct/messages", ['body' => 'خصوصی'])
             ->assertCreated()->json('item.id');
         $this->postJson("$url/$group/read", ['message_id' => $message])->assertNotFound();
+        $this->postJson("$url/$group/messages", ['body' => 'پاسخ', 'reply_to_id' => $message])
+            ->assertUnprocessable()->assertJsonValidationErrors('reply_to_id');
         Sanctum::actingAs($charlie);
         $this->getJson("$url/$group")->assertOk()->assertJsonCount(3, 'members');
         $this->getJson("$url/$direct/messages")->assertNotFound();

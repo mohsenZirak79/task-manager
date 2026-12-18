@@ -129,6 +129,36 @@ class DashboardTest extends TestCase
         }
     }
 
+    public function test_dashboard_display_groups_use_visible_work_and_the_actors_roles(): void
+    {
+        [$actor, $other] = User::factory()->count(2)->create()->all();
+        foreach (['draft', 'pending_approval', 'revision_requested', 'ready_to_start', 'in_progress', 'completed'] as $status) {
+            $this->task($actor, ['status' => $status]);
+        }
+        $this->task($actor, ['status' => 'ready_to_start', 'submission_type' => 'request']);
+        $this->task($other, ['status' => 'in_progress']);
+        $this->report($other, ['recipient_user_id' => $actor->id]);
+        $this->report($other)->ccUsers()->attach($actor->id);
+        $this->report($actor, ['recipient_user_id' => $other->id]);
+        $unviewed = $this->meeting($other, ['status' => 'scheduled']);
+        $unviewed->attendees()->attach($actor->id);
+        $needsSignature = $this->meeting($other, ['status' => 'completed']);
+        $needsSignature->attendees()->attach($actor->id);
+        $this->meeting($actor, ['status' => 'scheduled']);
+
+        Sanctum::actingAs($actor);
+        $response = $this->getJson('/api/v1/dashboard')->assertOk()
+            ->assertJsonPath('data.task_workflow.total', 5)
+            ->assertJsonPath('data.task_workflow.items.0.count', 3)
+            ->assertJsonPath('data.task_workflow.items.0.percentage', 60)
+            ->assertJsonPath('data.report_roles.total', 2)
+            ->assertJsonPath('data.meeting_statuses.total', 3);
+
+        $this->assertSame([3, 1, 1], array_column($response->json('data.task_workflow.items'), 'count'));
+        $this->assertSame([1, 1], array_column($response->json('data.report_roles.items'), 'count'));
+        $this->assertSame([1, 1, 1], array_column($response->json('data.meeting_statuses.items'), 'count'));
+    }
+
     public function test_all_enum_statuses_are_distinct_and_requests_have_separate_card(): void
     {
         $actor = User::factory()->create();

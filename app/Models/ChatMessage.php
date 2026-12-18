@@ -9,7 +9,12 @@ class ChatMessage extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['conversation_id', 'sender_id', 'body'];
+    protected $fillable = ['conversation_id', 'sender_id', 'body', 'reply_to_id'];
+
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reply_to_id');
+    }
 
     public function sender(): BelongsTo
     {

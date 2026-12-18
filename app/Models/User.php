@@ -22,6 +22,7 @@ class User extends Authenticatable
         'org_code',
         'username',
         'first_name',
+        'gender',
         'last_name',
         'mobile',
         'email',

@@ -20,6 +20,7 @@ class UpdateUserRequest extends FormRequest
         return [
             'username' => ['sometimes', 'required', 'string', 'max:100', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('users', 'username')->ignore($userId)],
             'first_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'gender' => ['sometimes', 'nullable', Rule::in(['male', 'female'])],
             'last_name' => ['sometimes', 'required', 'string', 'max:100'],
             'mobile' => ['sometimes', 'required', 'string', 'regex:/^09\d{9}$/', Rule::unique('users', 'mobile')->ignore($userId)],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],

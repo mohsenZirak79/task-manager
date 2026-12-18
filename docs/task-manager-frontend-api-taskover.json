@@ -17168,6 +17168,15 @@
                   },
                   "reports": {
                     "const": "reports.classified_total"
+                  },
+                  "task_workflow": {
+                    "const": "task_workflow.total"
+                  },
+                  "report_roles": {
+                    "const": "report_roles.total"
+                  },
+                  "meeting_statuses": {
+                    "const": "meeting_statuses.total"
                   }
                 }
               },
@@ -17206,6 +17215,15 @@
               },
               "reports": {
                 "$ref": "#/components/schemas/Reports"
+              },
+              "task_workflow": {
+                "$ref": "#/components/schemas/DashboardTaskWorkflow"
+              },
+              "report_roles": {
+                "$ref": "#/components/schemas/DashboardReportRoles"
+              },
+              "meeting_statuses": {
+                "$ref": "#/components/schemas/DashboardMeetingStatuses"
               }
             }
           }
@@ -19091,6 +19109,197 @@
           ]
         },
         "description": "Meeting list current_user_roles contains every actual relationship of the authenticated user with the meeting; it grants no new permissions."
+      },
+      "DashboardTaskWorkflow": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "available",
+              "total",
+              "items"
+            ],
+            "properties": {
+              "available": {
+                "const": true
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Fixed order: creating, ready_to_start, in_progress",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "label",
+                    "count",
+                    "percentage"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "creating",
+                        "ready_to_start",
+                        "in_progress"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "percentage": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/Unavailable"
+          }
+        ],
+        "description": "Presentation groups for visible assignments. Creating combines draft, pending approval and revision requested. Only the displayed statuses contribute to total."
+      },
+      "DashboardReportRoles": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "available",
+              "total",
+              "items"
+            ],
+            "properties": {
+              "available": {
+                "const": true
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "Fixed order: cc, primary_recipient",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "label",
+                    "count",
+                    "percentage"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "cc",
+                        "primary_recipient"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "percentage": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/Unavailable"
+          }
+        ],
+        "description": "Sent and viewed reports received by the actor. Primary recipient takes precedence if also listed as CC."
+      },
+      "DashboardMeetingStatuses": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "available",
+              "total",
+              "items"
+            ],
+            "properties": {
+              "available": {
+                "const": true
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Fixed order: unviewed, needs_signature, scheduled",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "label",
+                    "count",
+                    "percentage"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "unviewed",
+                        "needs_signature",
+                        "scheduled"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "percentage": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/Unavailable"
+          }
+        ],
+        "description": "Visible meetings awaiting the actor’s acknowledgment or signature, and remaining scheduled meetings that have not started. Groups are disjoint."
       }
     }
   },

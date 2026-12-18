@@ -37,6 +37,7 @@ class UserApiContractV2Test extends TestCase
         $payload = [
             'username' => 'contract.user',
             'first_name' => 'کاربر',
+            'gender' => 'male',
             'last_name' => 'قرارداد',
             'mobile' => '09121111111',
             'email' => 'contract@example.test',
@@ -50,10 +51,13 @@ class UserApiContractV2Test extends TestCase
         $this->postJson('/api/v1/users', array_diff_key($payload, array_flip(['username', 'password', 'password_confirmation'])))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['username', 'password', 'password_confirmation']);
+        $this->postJson('/api/v1/users', [...$payload, 'gender' => 'invalid'])
+            ->assertUnprocessable()->assertJsonValidationErrors('gender');
 
         $created = $this->postJson('/api/v1/users', $payload)
             ->assertCreated()
             ->assertJsonPath('data.user.username', 'contract.user')
+            ->assertJsonPath('data.user.gender', 'male')
             ->assertJsonPath('data.user.avatar.id', $fileId)
             ->assertJsonPath('data.user.tasks_count', 0)
             ->assertJsonCount(1, 'data.user.access_roles')
@@ -92,8 +96,10 @@ class UserApiContractV2Test extends TestCase
         $updated = $this->patchJson("/api/v1/users/{$userId}", [
             'username' => 'contract.user',
             'avatar_file_id' => null,
+            'gender' => 'female',
         ])->assertOk()
             ->assertJsonPath('data.user.username', 'contract.user')
+            ->assertJsonPath('data.user.gender', 'female')
             ->assertJsonPath('data.user.avatar', null);
         $this->assertStandardUserResource($updated->json('data.user'));
 

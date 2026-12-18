@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\MeetingStatus;
 use App\Enums\ReportActionType;
 use App\Enums\ReportStatus;
 use App\Enums\TaskStatus;
@@ -40,12 +41,17 @@ class DashboardService
             'percentage_denominators' => [
                 'task_statuses' => 'task_statuses.total', 'task_schedule' => 'task_schedule.total',
                 'reports' => 'reports.classified_total',
+                'task_workflow' => 'task_workflow.total', 'report_roles' => 'report_roles.total',
+                'meeting_statuses' => 'meeting_statuses.total',
             ],
             'cards' => [],
             'task_statuses' => $unavailable,
             'task_schedule' => $unavailable,
             'projects' => $unavailable,
             'reports' => $unavailable,
+            'task_workflow' => $unavailable,
+            'report_roles' => $unavailable,
+            'meeting_statuses' => $unavailable,
         ];
 
         if (Gate::forUser($actor)->allows('viewAny', Task::class)) {
@@ -58,6 +64,16 @@ class DashboardService
                 'items' => $this->items(array_column(array_map(fn (TaskStatus $status) => ['key' => $status->value, 'label' => $status->label()], TaskStatus::cases()), 'label', 'key'), $counts, (int) array_sum($counts)),
             ];
             $data['task_schedule'] = $this->schedule->build($assignments, $now);
+            $data['task_workflow'] = $this->section(
+                ['creating' => 'در حال ایجاد', 'ready_to_start' => 'آماده انجام', 'in_progress' => 'در حال انجام'],
+                [
+                    'creating' => array_sum(array_intersect_key($counts, array_flip([
+                        TaskStatus::Draft->value, TaskStatus::PendingApproval->value, TaskStatus::RevisionRequested->value,
+                    ]))),
+                    'ready_to_start' => $counts[TaskStatus::ReadyToStart->value] ?? 0,
+                    'in_progress' => $counts[TaskStatus::InProgress->value] ?? 0,
+                ],
+            );
             $data['projects'] = $this->projects->build($assignments, $page, $perPage);
             $data['cards']['active_tasks'] = $this->card((clone $assignments)->whereIn('status', TaskStatus::dashboardValues('active_task', true))->count());
             $data['cards']['active_requests'] = $this->card((clone $visible)->where('submission_type', TaskSubmissionType::Request->value)->whereIn('status', TaskStatus::dashboardValues('active_request', true))->count());
@@ -70,7 +86,8 @@ class DashboardService
         }
 
         if (Gate::forUser($actor)->allows('viewAny', Report::class)) {
-            $counts = $this->reports->visibleQuery($actor)->whereIn('status', [ReportStatus::Sent->value, ReportStatus::Viewed->value])
+            $published = $this->reports->visibleQuery($actor)->whereIn('status', [ReportStatus::Sent->value, ReportStatus::Viewed->value]);
+            $counts = (clone $published)
                 ->selectRaw('action_type, COUNT(*) AS aggregate')->groupBy('action_type')->pluck('aggregate', 'action_type')->all();
             $total = (int) array_sum($counts);
             $unclassified = (int) ($counts[''] ?? 0);
@@ -84,6 +101,14 @@ class DashboardService
                 ], $counts, $total - $unclassified),
             ];
             $data['cards']['registered_reports'] = $this->card($total);
+            $data['report_roles'] = $this->section(
+                ['cc' => 'رونوشت', 'primary_recipient' => 'مخاطب اصلی'],
+                [
+                    'cc' => (clone $published)->where('recipient_user_id', '!=', $actor->id)
+                        ->whereHas('ccUsers', fn ($users) => $users->whereKey($actor->id))->count(),
+                    'primary_recipient' => (clone $published)->where('recipient_user_id', $actor->id)->count(),
+                ],
+            );
             $data['cards']['registered_reports']['action_required_count'] = $this->reports->visibleQuery($actor)->where('status', ReportStatus::Sent->value)->where('recipient_user_id', $actor->id)->count();
         } else {
             $data['cards']['registered_reports'] = $unavailable;
@@ -92,7 +117,16 @@ class DashboardService
             ? $this->card($this->meetings->visibleQuery($actor)->count()) : $unavailable;
 
         if ($data['cards']['meetings']['available']) {
-            $data['cards']['meetings']['action_required_count'] = $this->meetings->actionRequiredQuery($actor)->count();
+            $actions = $this->meetings->actionRequiredQuery($actor);
+            $unviewed = (clone $actions)->where('status', MeetingStatus::Scheduled->value)->count();
+            $needsSignature = (clone $actions)->where('status', MeetingStatus::Completed->value)->count();
+            $scheduled = $this->meetings->visibleQuery($actor)->where('status', MeetingStatus::Scheduled->value)
+                ->whereNull('started_at')->count();
+            $data['cards']['meetings']['action_required_count'] = $unviewed + $needsSignature;
+            $data['meeting_statuses'] = $this->section(
+                ['unviewed' => 'مشاهده‌نشده', 'needs_signature' => 'نیازمند امضا', 'scheduled' => 'برنامه‌ریزی‌شده'],
+                ['unviewed' => $unviewed, 'needs_signature' => $needsSignature, 'scheduled' => $scheduled - $unviewed],
+            );
         }
 
         return $data;
@@ -112,6 +146,13 @@ class DashboardService
     private function card(int $count): array
     {
         return ['available' => true, 'count' => $count];
+    }
+
+    private function section(array $labels, array $counts): array
+    {
+        $total = (int) array_sum($counts);
+
+        return ['available' => true, 'total' => $total, 'items' => $this->items($labels, $counts, $total)];
     }
 
     private function items(array $labels, array $counts, int $total): array

@@ -35,28 +35,38 @@ class ChatController extends Controller
         }
 
         return response()->json($users->orderBy('first_name')->orderBy('last_name')->orderBy('id')
-            ->simplePaginate(20, ['id', 'first_name', 'last_name']));
+            ->simplePaginate(20, ['id', 'first_name', 'last_name', 'gender']));
+    }
+
+    private function unreadMessages(int $actorId): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('chat_messages')
+            ->join('chat_members', 'chat_members.conversation_id', '=', 'chat_messages.conversation_id')
+            ->where('chat_members.user_id', $actorId)
+            ->where(fn ($sender) => $sender->where('sender_id', '!=', $actorId)->orWhereNull('sender_id'))
+            ->whereColumn('chat_messages.id', '>', 'chat_members.last_read_message_id');
+    }
+
+    public function unread(Request $request): JsonResponse
+    {
+        return response()->json(['has_unread' => $this->unreadMessages($request->user()->id)->exists()]);
     }
 
     public function index(Request $request): JsonResponse
     {
         $actorId = $request->user()->id;
         $conversations = $this->conversations($request)
-            ->with(['members:id,first_name,last_name', 'lastMessage'])
+            ->with(['members:id,first_name,last_name,gender', 'lastMessage'])
             ->select('chat_conversations.*')->selectSub(
-                DB::table('chat_messages')->selectRaw('COUNT(*)')
-                    ->join('chat_members', 'chat_members.conversation_id', '=', 'chat_messages.conversation_id')
-                    ->whereColumn('chat_messages.conversation_id', 'chat_conversations.id')
-                    ->where('chat_members.user_id', $actorId)
-                    ->where(fn ($sender) => $sender->where('sender_id', '!=', $actorId)->orWhereNull('sender_id'))
-                    ->whereColumn('chat_messages.id', '>', 'chat_members.last_read_message_id'),
+                $this->unreadMessages($actorId)->selectRaw('COUNT(*)')
+                    ->whereColumn('chat_messages.conversation_id', 'chat_conversations.id'),
                 'unread_count',
             )
             ->orderByDesc('last_message_id')->orderByDesc('id')->simplePaginate(30)
             ->through(fn (ChatConversation $chat) => [
                 'id' => $chat->id,
                 'title' => $chat->title,
-                'members' => $chat->members->map->only(['id', 'first_name', 'last_name']),
+                'members' => $chat->members->map->only(['id', 'first_name', 'last_name', 'gender']),
                 'last_message' => $chat->lastMessage?->only(['id', 'sender_id', 'body', 'created_at']),
                 'unread_count' => (int) $chat->unread_count,
             ]);
@@ -95,12 +105,12 @@ class ChatController extends Controller
 
     public function show(Request $request, int $conversation): JsonResponse
     {
-        $chat = $this->conversations($request)->with('members:id,first_name,last_name')->findOrFail($conversation);
+        $chat = $this->conversations($request)->with('members:id,first_name,last_name,gender')->findOrFail($conversation);
 
         return response()->json([
             'id' => $chat->id,
             'title' => $chat->title,
-            'members' => $chat->members->map->only(['id', 'first_name', 'last_name']),
+            'members' => $chat->members->map->only(['id', 'first_name', 'last_name', 'gender']),
         ]);
     }
 
@@ -110,7 +120,8 @@ class ChatController extends Controller
         $input = $request->validate(['before' => ['nullable', 'integer', 'min:1']]);
         $rows = ChatMessage::where('conversation_id', $chat->id)
             ->when($input['before'] ?? null, fn ($query, $before) => $query->where('id', '<', $before))
-            ->with('sender:id,first_name,last_name')->orderByDesc('id')->limit(51)->get();
+            ->with(['sender:id,first_name,last_name,gender', 'replyTo:id,sender_id,body', 'replyTo.sender:id,first_name,last_name'])
+            ->orderByDesc('id')->limit(51)->get();
         $items = $rows->take(50);
 
         return response()->json(['items' => $items->reverse()->values(), 'before' => $rows->count() > 50 ? $items->last()->id : null]);
@@ -119,18 +130,22 @@ class ChatController extends Controller
     public function send(Request $request, int $conversation): JsonResponse
     {
         $chat = $this->conversations($request)->findOrFail($conversation);
-        $input = $request->validate(['body' => ['required', 'string', 'max:4000']]);
+        $input = $request->validate([
+            'body' => ['required', 'string', 'max:4000'],
+            'reply_to_id' => ['nullable', 'integer', Rule::exists('chat_messages', 'id')->where('conversation_id', $chat->id)],
+        ]);
         $message = DB::transaction(function () use ($chat, $input, $request): ChatMessage {
             $locked = ChatConversation::lockForUpdate()->findOrFail($chat->id);
             $message = ChatMessage::create([
                 'conversation_id' => $locked->id, 'sender_id' => $request->user()->id, 'body' => trim($input['body']),
+                'reply_to_id' => $input['reply_to_id'] ?? null,
             ]);
             $locked->update(['last_message_id' => $message->id]);
 
             return $message;
         });
 
-        return response()->json(['item' => $message->load('sender:id,first_name,last_name')], 201);
+        return response()->json(['item' => $message->load(['sender:id,first_name,last_name,gender', 'replyTo:id,sender_id,body', 'replyTo.sender:id,first_name,last_name'])], 201);
     }
 
     public function read(Request $request, int $conversation): JsonResponse

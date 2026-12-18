@@ -18,6 +18,7 @@ class StoreUserRequest extends FormRequest
         return [
             'username' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('users', 'username')],
             'first_name' => ['required', 'string', 'max:100'],
+            'gender' => ['sometimes', 'nullable', Rule::in(['male', 'female'])],
             'last_name' => ['required', 'string', 'max:100'],
             'mobile' => ['required', 'string', 'regex:/^09\d{9}$/', 'unique:users,mobile'],
             'email' => ['nullable', 'email', 'max:255', 'unique:users,email'],

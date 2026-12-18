@@ -41,6 +41,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('me', [ProfileController::class, 'show']);
             Route::prefix('chat')->controller(ChatController::class)->group(function (): void {
                 Route::get('users', 'users')->middleware('throttle:60,1,chat-users:');
+                Route::get('unread', 'unread');
                 Route::get('stream', 'stream')->middleware('throttle:20,1,chat-stream:');
                 Route::get('conversations', 'index');
                 Route::post('conversations', 'store')->middleware('throttle:20,1,chat-create:');

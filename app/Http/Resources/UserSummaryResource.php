@@ -15,6 +15,7 @@ class UserSummaryResource extends JsonResource
             'id' => $this->id,
             'org_code' => $this->org_code,
             'first_name' => $this->first_name,
+            'gender' => $this->gender,
             'last_name' => $this->last_name,
             'full_name' => trim("{$this->first_name} {$this->last_name}"),
             'title' => $this->title,
