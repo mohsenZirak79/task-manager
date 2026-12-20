@@ -16731,7 +16731,7 @@
                 "minimum": 1
               }
             },
-            "description": "Union of visible project tag IDs; inaccessible or nonexistent IDs return 404."
+            "description": "Union of existing organizational tag IDs from the task-tags catalog. Empty tags remain selectable; project records remain visibility-scoped. Nonexistent IDs return 404 on data endpoints."
           },
           {
             "name": "page",
@@ -16851,7 +16851,7 @@
                 "minimum": 1
               }
             },
-            "description": "Union of visible project tag IDs; inaccessible or nonexistent IDs return 404."
+            "description": "Union of existing organizational tag IDs from the task-tags catalog. Empty tags remain selectable; project records remain visibility-scoped. Nonexistent IDs return 404 on data endpoints."
           }
         ],
         "responses": {
@@ -17027,7 +17027,7 @@
                 "minimum": 1
               }
             },
-            "description": "Union of visible project tag IDs; inaccessible or nonexistent IDs return 404."
+            "description": "Union of existing organizational tag IDs from the task-tags catalog. Empty tags remain selectable; project records remain visibility-scoped. Nonexistent IDs return 404 on data endpoints."
           },
           {
             "name": "page",
@@ -17147,7 +17147,7 @@
                 "minimum": 1
               }
             },
-            "description": "Union of visible project tag IDs; inaccessible or nonexistent IDs return 404."
+            "description": "Union of existing organizational tag IDs from the task-tags catalog. Empty tags remain selectable; project records remain visibility-scoped. Nonexistent IDs return 404 on data endpoints."
           },
           {
             "name": "page",

@@ -54,7 +54,7 @@ class ProjectsTest extends TestCase
             ->assertJsonPath('data.items.0.estimated_start_date', '2026-12-30');
     }
 
-    public function test_authentication_permissions_and_hidden_tags(): void
+    public function test_authentication_permissions_and_private_records(): void
     {
         $this->getJson('/api/v1/projects/tags')->assertUnauthorized();
         $owner = User::factory()->create();
@@ -62,10 +62,26 @@ class ProjectsTest extends TestCase
         $tag = Tag::create(['title' => 'Hidden']);
         $this->task($owner)->tags()->attach($tag);
         Sanctum::actingAs($outsider);
-        $this->getJson('/api/v1/projects/tags')->assertOk()->assertJsonPath('data.meta.total', 0);
-        $this->getJson('/api/v1/projects/summary?tag_ids[]='.$tag->id)->assertNotFound();
+        $this->getJson('/api/v1/projects/tags')->assertOk()->assertJsonPath('data.meta.total', 1);
+        $this->getJson('/api/v1/projects/summary?tag_ids[]='.$tag->id)->assertOk()->assertJsonPath('data.tasks_count', 0)->assertJsonPath('data.progress_percentage', 0);
+        $this->getJson('/api/v1/projects/timeline?tag_ids[]='.$tag->id)->assertOk()->assertJsonPath('data.meta.total', 0);
+        $this->getJson('/api/v1/projects/summary?tag_ids[]=2147483647')->assertNotFound();
         $this->getJson('/api/v1/projects/timeline?per_page=101')->assertUnprocessable();
         $outsider->accessRoles()->detach();
         $this->getJson('/api/v1/projects/tags')->assertForbidden();
+    }
+
+    public function test_empty_project_tags_remain_selectable_searchable_and_paginated(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $a = Tag::create(['title' => 'Empty A']);
+        Tag::create(['title' => 'Empty B']);
+        Tag::create(['title' => 'Other']);
+        $this->getJson('/api/v1/projects/tags?search=Empty&per_page=1&page=2')->assertOk()
+            ->assertJsonPath('data.meta.total', 2)->assertJsonPath('data.meta.current_page', 2)->assertJsonCount(1, 'data.items');
+        $this->getJson('/api/v1/projects/tags?tag_ids[]='.$a->id)->assertOk()->assertJsonPath('data.items.0.id', $a->id);
+        $this->getJson('/api/v1/projects/summary?tag_ids[]='.$a->id)->assertOk()
+            ->assertJsonPath('data.tasks_count', 0)->assertJsonPath('data.progress_percentage', 0)->assertJsonPath('data.task_schedule.total', 0);
+        $this->getJson('/api/v1/projects/reports?tag_ids[]='.$a->id)->assertOk()->assertJsonPath('data.meta.total', 0);
     }
 }

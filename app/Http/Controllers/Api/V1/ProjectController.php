@@ -27,22 +27,17 @@ class ProjectController extends Controller
         return $this->visibility->visibleQuery($user)->where('submission_type', 'assignment');
     }
 
-    private function tagsQuery(User $user): Builder
+    private function tagsQuery(): Builder
     {
-        $tasks = $this->assignments($user)->select('tasks.id');
-
-        return Tag::query()->where(function (Builder $tags) use ($user, $tasks): void {
-            $tags->whereHas('tasks', fn (Builder $q) => $q->whereIn('tasks.id', $tasks));
-            if ($user->hasPermission(Permissions::REPORTS_VIEW)) {
-                $tags->orWhereHas('reports', fn (Builder $q) => $q->whereIn('reports.id', $this->reports->visibleQuery($user)->select('reports.id')));
-            }
-        });
+        // Match the existing task-tags catalog: tags have no per-user ACL.
+        // Record visibility is applied separately when querying project data.
+        return Tag::query();
     }
 
     private function ids(ProjectQueryRequest $request): array
     {
         $ids = $request->validated('tag_ids', []);
-        abort_if(count($ids) !== $this->tagsQuery($request->user())->whereKey($ids)->count(), 404, 'پروژه یافت نشد.');
+        abort_if(count($ids) !== $this->tagsQuery()->whereKey($ids)->count(), 404, 'پروژه یافت نشد.');
 
         return $ids;
     }
@@ -61,7 +56,7 @@ class ProjectController extends Controller
 
     public function tags(ProjectQueryRequest $request): JsonResponse
     {
-        $query = $this->tagsQuery($request->user());
+        $query = $this->tagsQuery();
         if ($ids = $request->validated('tag_ids')) {
             $query->whereKey($ids);
         }
