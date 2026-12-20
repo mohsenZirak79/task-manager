@@ -16705,6 +16705,526 @@
           }
         }
       }
+    },
+    "/api/v1/projects/tags": {
+      "get": {
+        "operationId": "get_projects_tags",
+        "summary": "Project tags",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "sanctum": []
+          }
+        ],
+        "description": "Requires tasks:view; reports additionally requires reports:view. Uses current visibility and policies. Tasks are assignment only, unique across tags. Schedule rules match dashboard exactly. No project CRUD.",
+        "parameters": [
+          {
+            "name": "tag_ids[]",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "description": "Union of visible project tag IDs; inaccessible or nonexistent IDs return 404."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 150
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success/message/data envelope; items and meta (current_page,last_page,per_page,total)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items",
+                        "meta"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "meta": {
+                          "$ref": "#/components/schemas/ProjectPageMeta"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Missing module permission"
+          },
+          "404": {
+            "description": "Unknown or inaccessible selected tag"
+          },
+          "422": {
+            "description": "Invalid query"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/summary": {
+      "get": {
+        "operationId": "get_projects_summary",
+        "summary": "Project summary",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "sanctum": []
+          }
+        ],
+        "description": "Requires tasks:view; reports additionally requires reports:view. Uses current visibility and policies. Tasks are assignment only, unique across tags. Schedule rules match dashboard exactly. No project CRUD.",
+        "parameters": [
+          {
+            "name": "tag_ids[]",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "description": "Union of visible project tag IDs; inaccessible or nonexistent IDs return 404."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success/message/data envelope; progress_percentage, tasks_count, task_statuses (all enum values), task_schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "progress_percentage": {
+                          "type": "number"
+                        },
+                        "tasks_count": {
+                          "type": "integer"
+                        },
+                        "task_statuses": {
+                          "type": "object",
+                          "properties": {
+                            "available": {
+                              "type": "boolean"
+                            },
+                            "total": {
+                              "type": "integer"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "count",
+                                  "percentage"
+                                ],
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "count": {
+                                    "type": "integer"
+                                  },
+                                  "percentage": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "task_schedule": {
+                          "allOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "available": {
+                                  "type": "boolean"
+                                },
+                                "total": {
+                                  "type": "integer"
+                                },
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": [
+                                      "key",
+                                      "label",
+                                      "count",
+                                      "percentage"
+                                    ],
+                                    "properties": {
+                                      "key": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "count": {
+                                        "type": "integer"
+                                      },
+                                      "percentage": {
+                                        "type": "number"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "examined_total": {
+                                  "type": "integer"
+                                },
+                                "excluded_total": {
+                                  "type": "integer"
+                                },
+                                "excluded_counts": {
+                                  "type": "object",
+                                  "additionalProperties": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "fallback_completed_at_count": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Missing module permission"
+          },
+          "404": {
+            "description": "Unknown or inaccessible selected tag"
+          },
+          "422": {
+            "description": "Invalid query"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/timeline": {
+      "get": {
+        "operationId": "get_projects_timeline",
+        "summary": "Project timeline",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "sanctum": []
+          }
+        ],
+        "description": "Requires tasks:view; reports additionally requires reports:view. Uses current visibility and policies. Tasks are assignment only, unique across tags. Schedule rules match dashboard exactly. No project CRUD.",
+        "parameters": [
+          {
+            "name": "tag_ids[]",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "description": "Union of visible project tag IDs; inaccessible or nonexistent IDs return 404."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "from_date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success/message/data envelope; items and meta (current_page,last_page,per_page,total)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items",
+                        "meta"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProjectTimelineTask"
+                          }
+                        },
+                        "meta": {
+                          "$ref": "#/components/schemas/ProjectPageMeta"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Missing module permission"
+          },
+          "404": {
+            "description": "Unknown or inaccessible selected tag"
+          },
+          "422": {
+            "description": "Invalid query"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/reports": {
+      "get": {
+        "operationId": "get_projects_reports",
+        "summary": "Project reports",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "sanctum": []
+          }
+        ],
+        "description": "Requires tasks:view; reports additionally requires reports:view. Uses current visibility and policies. Tasks are assignment only, unique across tags. Schedule rules match dashboard exactly. No project CRUD.",
+        "parameters": [
+          {
+            "name": "tag_ids[]",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "description": "Union of visible project tag IDs; inaccessible or nonexistent IDs return 404."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 15
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success/message/data envelope; items and meta (current_page,last_page,per_page,total)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items",
+                        "meta"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ReportApiResource"
+                          }
+                        },
+                        "meta": {
+                          "$ref": "#/components/schemas/ProjectPageMeta"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Missing module permission"
+          },
+          "404": {
+            "description": "Unknown or inaccessible selected tag"
+          },
+          "422": {
+            "description": "Invalid query"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -19300,6 +19820,125 @@
           }
         ],
         "description": "Visible meetings awaiting the actor’s acknowledgment or signature, and remaining scheduled meetings that have not started. Groups are disjoint."
+      },
+      "ProjectPageMeta": {
+        "type": "object",
+        "required": [
+          "current_page",
+          "last_page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "current_page": {
+            "type": "integer"
+          },
+          "last_page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "ProjectTimelineTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "task_number",
+          "title",
+          "status",
+          "progress_percentage",
+          "started_at",
+          "due_date",
+          "duration_minutes",
+          "completed_at",
+          "schedule_status",
+          "estimated_start_date",
+          "start_is_estimated"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "task_number": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "pending_approval",
+              "revision_requested",
+              "ready_to_start",
+              "in_progress",
+              "pending_completion_approval",
+              "completed",
+              "not_completed",
+              "rejected",
+              "closed"
+            ]
+          },
+          "progress_percentage": {
+            "type": "number"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimated_start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Due date minus ceil(duration_minutes / 480) calendar days; not a historical or authoritative planned start."
+          },
+          "start_is_estimated": {
+            "type": "boolean"
+          },
+          "schedule_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "on_schedule",
+              "critical",
+              "overdue",
+              null
+            ]
+          }
+        }
       }
     }
   },

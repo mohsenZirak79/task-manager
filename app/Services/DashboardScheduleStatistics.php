@@ -10,10 +10,10 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardScheduleStatistics
 {
-    public function build(Builder $assignments, CarbonImmutable $now): array
+    public function classified(Builder $assignments, CarbonImmutable $now): \Illuminate\Database\Query\Builder
     {
         [$deadline, $deadlineBindings] = $this->deadlineSql($assignments);
-        $source = (clone $assignments)->select(['status', 'due_date', 'completed_at', 'completion_requested_at'])
+        $source = (clone $assignments)->select(['tasks.id', 'status', 'due_date', 'completed_at', 'completion_requested_at'])
             ->selectRaw("$deadline AS deadline", $deadlineBindings);
         $excluded = TaskStatus::dashboardValues('schedule', 'excluded');
         $calculable = [...TaskStatus::dashboardValues('schedule', 'open'), TaskStatus::Completed->value];
@@ -27,10 +27,17 @@ class DashboardScheduleStatistics
             WHEN deadline < ? THEN 'overdue'
             WHEN deadline <= ? THEN 'critical'
             ELSE 'on_schedule' END";
-        $classified = DB::query()->fromSub($source->toBase(), 'schedule_source')->selectRaw("$bucket AS bucket", [
+        $classified = DB::query()->fromSub($source->toBase(), 'schedule_source')->select('id')->selectRaw("$bucket AS bucket", [
             ...$excluded, ...$calculable, TaskStatus::Completed->value, TaskStatus::Completed->value,
             $now->utc()->format('Y-m-d H:i:s.u'), $now->utc()->addHours(48)->format('Y-m-d H:i:s.u'),
         ])->selectRaw('CASE WHEN status = ? AND due_date IS NOT NULL AND completion_requested_at IS NULL AND completed_at IS NOT NULL THEN 1 ELSE 0 END AS used_fallback', [TaskStatus::Completed->value]);
+
+        return $classified;
+    }
+
+    public function build(Builder $assignments, CarbonImmutable $now): array
+    {
+        $classified = $this->classified($assignments, $now);
         $groups = DB::query()->fromSub($classified, 'schedule_buckets')
             ->selectRaw('bucket, COUNT(*) AS aggregate, SUM(used_fallback) AS fallback_count')->groupBy('bucket')->get();
         $counts = $groups->pluck('aggregate', 'bucket')->all();

@@ -9,6 +9,13 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardProjectStatistics
 {
+    private const PROGRESS_SQL = 'COALESCE(AVG(CASE WHEN status = ? THEN 100 ELSE COALESCE(progress_percentage, 0) END), 0)';
+    public function average(Builder $assignments): float
+    {
+        return round((float) (clone $assignments)->whereIn('status', TaskStatus::dashboardValues('project_eligible', true))
+            ->selectRaw(self::PROGRESS_SQL.' AS average', [TaskStatus::Completed->value])->value('average'), 2, PHP_ROUND_HALF_UP);
+    }
+
     public function query(Builder $assignments): Builder
     {
         $scope = fn (Builder $query) => $query->mergeConstraintsFrom($assignments);
@@ -16,7 +23,7 @@ class DashboardProjectStatistics
         $average = (clone $assignments)
             ->whereIn('status', TaskStatus::dashboardValues('project_eligible', true))
             ->whereIn('tasks.id', DB::table($pivot)->select('task_id')->whereColumn('tag_id', 'tags.id'))
-            ->selectRaw('COALESCE(AVG(CASE WHEN status = ? THEN 100 ELSE COALESCE(progress_percentage, 0) END), 0)', [TaskStatus::Completed->value]);
+            ->selectRaw(self::PROGRESS_SQL, [TaskStatus::Completed->value]);
 
         return Tag::query()->whereHas('tasks', $scope)
             ->withCount(['tasks as tasks_count' => $scope,

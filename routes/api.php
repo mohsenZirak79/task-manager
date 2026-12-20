@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\MeetingController;
 use App\Http\Controllers\Api\V1\MeetingResolutionController;
 use App\Http\Controllers\Api\V1\OrgPositionController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\ReportCommentController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ReportTagController;
@@ -37,6 +38,12 @@ Route::prefix('v1')->group(function (): void {
         Route::middleware('active')->group(function (): void {
             Route::post('auth/password/change', [AuthController::class, 'changePassword'])->middleware('throttle:password-change');
             Route::get('dashboard', DashboardController::class);
+            Route::prefix('projects')->middleware('permission:'.Permissions::TASKS_VIEW)->controller(ProjectController::class)->group(function (): void {
+                Route::get('tags', 'tags');
+                Route::get('summary', 'summary');
+                Route::get('timeline', 'timeline');
+                Route::get('reports', 'reports');
+            });
             Route::get('dashboard/projects', [DashboardController::class, 'projects'])->middleware('permission:'.Permissions::TASKS_VIEW);
             Route::get('me', [ProfileController::class, 'show']);
             Route::prefix('chat')->controller(ChatController::class)->group(function (): void {
