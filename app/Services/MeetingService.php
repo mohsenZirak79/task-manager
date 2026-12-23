@@ -117,10 +117,6 @@ class MeetingService
 
             $this->syncAttendees($meeting, $data, true);
             $this->syncAgendaItems($meeting, $data);
-            foreach ($data['initial_resolutions'] ?? [] as $index => $resolution) {
-                $this->createResolution($meeting, [...$resolution, 'resolution_type' => MeetingResolutionType::Task->value, 'sort_order' => $index], $actor);
-            }
-
             if ((bool) ($data['submit'] ?? false)) {
                 $this->markSubmitted($meeting);
             }
@@ -441,8 +437,8 @@ class MeetingService
 
     private function ensureResolutionEditable(Meeting $meeting): void
     {
-        if (! in_array($meeting->status, [MeetingStatus::Draft, MeetingStatus::Scheduled], true)) {
-            throw new HttpException(409, 'مدیریت مصوبات فقط پیش از اتمام جلسه مجاز است.');
+        if (! $meeting->isResolutionEditable()) {
+            throw new HttpException(409, 'مدیریت مصوبات فقط پس از شروع و پیش از اتمام جلسه مجاز است.');
         }
     }
 

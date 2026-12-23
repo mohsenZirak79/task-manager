@@ -111,18 +111,25 @@ class MeetingCreationRulesTest extends TestCase
         $this->postJson("/api/v1/meetings/$id/start")->assertForbidden();
     }
 
-    public function test_draft_supports_initial_and_editable_resolutions_before_start(): void
+    public function test_resolutions_are_only_editable_after_meeting_starts(): void
     {
-        $id = $this->postJson('/api/v1/meetings', $this->payload([
+        $this->postJson('/api/v1/meetings', $this->payload([
             'initial_resolutions' => [['title' => 'مصوبه اولیه', 'description' => 'شرح']],
-        ]))->assertCreated()->assertJsonPath('data.meeting.allowed_actions.manage_resolutions', true)
-            ->assertJsonPath('data.meeting.resolutions.0.title', 'مصوبه اولیه')->json('data.meeting.id');
+        ]))->assertUnprocessable()->assertJsonValidationErrors('initial_resolutions');
+        $id = $this->postJson('/api/v1/meetings', $this->payload())->assertCreated()
+            ->assertJsonPath('data.meeting.allowed_actions.manage_resolutions', false)->json('data.meeting.id');
+        $this->postJson("/api/v1/meetings/$id/resolutions", ['title' => 'مصوبه جدید'])->assertConflict();
+        $this->postJson("/api/v1/meetings/$id/submit")->assertOk()
+            ->assertJsonPath('data.meeting.allowed_actions.manage_resolutions', false);
+        $this->postJson("/api/v1/meetings/$id/resolutions", ['title' => 'مصوبه جدید'])->assertConflict();
+        $this->postJson("/api/v1/meetings/$id/start")->assertOk()
+            ->assertJsonPath('data.meeting.allowed_actions.manage_resolutions', true);
         $rid = $this->postJson("/api/v1/meetings/$id/resolutions", ['title' => 'مصوبه جدید'])
             ->assertCreated()->json('data.resolution.id');
         $this->patchJson("/api/v1/meetings/$id/resolutions/$rid", ['title' => 'ویرایش'])->assertOk();
         $this->deleteJson("/api/v1/meetings/$id/resolutions/$rid")->assertOk();
         $this->assertDatabaseCount('tasks', 0);
-        $this->assertNull(Meeting::findOrFail($id)->started_at);
+        $this->assertNotNull(Meeting::findOrFail($id)->started_at);
     }
 
     public function test_view_state_is_independent_of_signature_and_does_not_create_fabricated_views(): void

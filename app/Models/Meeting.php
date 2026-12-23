@@ -57,6 +57,11 @@ class Meeting extends Model
         return $this->hasMany(MeetingResolution::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    public function isResolutionEditable(): bool
+    {
+        return $this->status === MeetingStatus::Scheduled && $this->started_at !== null;
+    }
+
     public function isEditableBeforeStart(): bool
     {
         if ($this->started_at !== null) {

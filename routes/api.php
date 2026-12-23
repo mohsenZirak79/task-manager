@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ChatController;
+use App\Http\Controllers\Api\V1\ChatPushController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\ListFilterOptionsController;
 use App\Http\Controllers\Api\V1\MeetingController;
@@ -46,6 +47,9 @@ Route::prefix('v1')->group(function (): void {
             });
             Route::get('dashboard/projects', [DashboardController::class, 'projects'])->middleware('permission:'.Permissions::TASKS_VIEW);
             Route::get('me', [ProfileController::class, 'show']);
+            Route::get('chat/push/config', [ChatPushController::class, 'config']);
+            Route::post('chat/push/subscriptions', [ChatPushController::class, 'store'])->middleware('throttle:10,1,chat-push:');
+            Route::delete('chat/push/subscriptions', [ChatPushController::class, 'destroy'])->middleware('throttle:10,1,chat-push:');
             Route::prefix('chat')->controller(ChatController::class)->group(function (): void {
                 Route::get('users', 'users')->middleware('throttle:60,1,chat-users:');
                 Route::get('unread', 'unread');

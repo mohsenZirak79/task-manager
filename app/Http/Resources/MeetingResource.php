@@ -53,7 +53,7 @@ class MeetingResource extends JsonResource
             'viewed_at' => $views->get($request->user()->id),
             'allowed_actions' => [
                 'sign' => $maySign && ! $actorSigned,
-                'manage_resolutions' => in_array($this->status, [MeetingStatus::Draft, MeetingStatus::Scheduled], true)
+                'manage_resolutions' => $this->resource->isResolutionEditable()
                     && Gate::forUser($request->user())->allows('manageResolutions', $this->resource),
                 'complete' => $this->status === MeetingStatus::Scheduled
                     && $this->resolutions->isNotEmpty()

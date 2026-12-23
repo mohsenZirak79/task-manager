@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SendChatPushNotification;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Services\ChatPushService;
 use App\Support\ListFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -144,6 +147,14 @@ class ChatController extends Controller
 
             return $message;
         });
+
+        if (app(ChatPushService::class)->enabled()) {
+            try {
+                SendChatPushNotification::dispatch($message->id)->onQueue('chat-push');
+            } catch (\Throwable) {
+                Log::warning('Chat push could not be queued.', ['message_id' => $message->id]);
+            }
+        }
 
         return response()->json(['item' => $message->load(['sender:id,first_name,last_name,gender', 'replyTo:id,sender_id,body', 'replyTo.sender:id,first_name,last_name'])], 201);
     }

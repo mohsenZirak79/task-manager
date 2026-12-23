@@ -33,9 +33,7 @@ trait HasMeetingPayloadRules
             'agenda_items.*.description' => ['sometimes', 'nullable', 'string'],
             'agenda_items.*.sort_order' => ['required', 'integer', 'min:0', 'distinct'],
             'submit' => ['sometimes', 'boolean'],
-            'initial_resolutions' => $updating ? ['prohibited'] : ['sometimes', 'array', 'max:100'],
-            'initial_resolutions.*.title' => ['required', 'string', 'max:255'],
-            'initial_resolutions.*.description' => ['sometimes', 'nullable', 'string'],
+            'initial_resolutions' => ['prohibited'],
         ];
     }
 
@@ -73,6 +71,7 @@ trait HasMeetingPayloadRules
     public function messages(): array
     {
         return [
+            'initial_resolutions.prohibited' => 'ثبت مصوبه فقط پس از شروع جلسه مجاز است.',
             'short_description.required' => 'توضیح مختصر جلسه اجباری است.',
             'duration_minutes.between' => 'مدت جلسه باید به دقیقه و حداقل یک دقیقه باشد.',
             'meeting_date.date_format' => 'تاریخ جلسه باید میلادی و با قالب YYYY-MM-DD باشد.',

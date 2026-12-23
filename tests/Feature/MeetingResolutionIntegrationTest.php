@@ -37,7 +37,7 @@ class MeetingResolutionIntegrationTest extends TestCase
         ])->pluck('id'));
         $this->secretary->accessRoles()->sync([$role->id]);
         $this->meeting = Meeting::create([
-            'title' => 'جلسه', 'status' => 'scheduled', 'created_by' => $this->admin->id,
+            'title' => 'جلسه', 'status' => 'scheduled', 'started_at' => now(), 'created_by' => $this->admin->id,
             'secretary_user_id' => $this->secretary->id,
         ]);
         $this->meeting->attendees()->attach($this->secretary);
@@ -119,7 +119,7 @@ class MeetingResolutionIntegrationTest extends TestCase
         foreach (['draft', 'completed', 'cancelled'] as $status) {
             $this->meeting->update(['status' => $status]);
             $this->getJson("/api/v1/meetings/{$this->meeting->id}")->assertOk()
-                ->assertJsonPath('data.meeting.allowed_actions.manage_resolutions', $status === 'draft');
+                ->assertJsonPath('data.meeting.allowed_actions.manage_resolutions', false);
             $this->link($resolution, $task)->assertConflict();
         }
         $this->meeting->update(['status' => 'scheduled']);

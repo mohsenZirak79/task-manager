@@ -2069,30 +2069,6 @@
                     "minimum": 1,
                     "maximum": 4294967295,
                     "description": "Duration in whole minutes; required and non-null when submitting/scheduled. UI accepts hours and converts (5 hours = 300). Existing stored nulls are not guessed."
-                  },
-                  "initial_resolutions": {
-                    "type": "array",
-                    "maxItems": 100,
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "title"
-                      ],
-                      "properties": {
-                        "title": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 255
-                        },
-                        "description": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      }
-                    },
-                    "description": "Optional initial task-type resolution text, created atomically with draft meeting through existing resolution service; no linked task is created."
                   }
                 },
                 "required": [
@@ -2922,7 +2898,7 @@
           "can:manageResolutions,meeting"
         ],
         "x-required-permissions": [],
-        "x-policy": "Active chairman/secretary of this meeting, or existing authorized manager. Use allowed_actions.manage_resolutions; scheduled meetings only.",
+        "x-policy": "Active chairman/secretary of this meeting, or existing authorized manager. Use allowed_actions.manage_resolutions; started scheduled meetings only.",
         "responses": {
           "201": {
             "description": "Successful operation; existing resource and policy rules apply.",
@@ -2980,7 +2956,7 @@
             "description": "Current workflow state does not allow this operation."
           }
         },
-        "description": "Existing MeetingPolicy.manageResolutions and parent/agenda validation; draft and scheduled text CRUD supported. Completed/cancelled rejected. Draft cannot create/link tasks, including task_id in payload. Other existing validation and linked-entity protections remain. Existing-task linking is disabled: nonempty task_id returns409. Existing historical links are preserved, including when null task_id is submitted. A resolution with an execution plan cannot change its type. Use PUT order endpoint for drag/drop.",
+        "description": "Existing MeetingPolicy.manageResolutions and parent/agenda validation; Text CRUD requires a started scheduled meeting. Draft, not-started, completed and cancelled meetings are rejected. Other existing validation and linked-entity protections remain. Existing-task linking is disabled: nonempty task_id returns409. Existing historical links are preserved, including when null task_id is submitted. A resolution with an execution plan cannot change its type. Use PUT order endpoint for drag/drop. A meeting must have non-null started_at and scheduled status for resolution management and execution-plan registration.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3097,7 +3073,7 @@
           "can:manageResolutions,meeting"
         ],
         "x-required-permissions": [],
-        "x-policy": "MeetingPolicy.manageResolutions for this meeting; resolution must belong to it; scheduled meetings only.",
+        "x-policy": "MeetingPolicy.manageResolutions for this meeting; resolution must belong to it; started scheduled meetings only.",
         "responses": {
           "200": {
             "description": "Successful operation; existing resource and policy rules apply.",
@@ -3183,7 +3159,7 @@
             "description": "Current workflow state does not allow this operation."
           }
         },
-        "description": "Existing MeetingPolicy.manageResolutions and parent/agenda validation; draft and scheduled text CRUD supported. Completed/cancelled rejected. Draft cannot create/link tasks, including task_id in payload. Other existing validation and linked-entity protections remain. Existing-task linking is disabled: nonempty task_id returns409. Existing historical links are preserved, including when null task_id is submitted. A resolution with an execution plan cannot change its type. Use PUT order endpoint for drag/drop.",
+        "description": "Existing MeetingPolicy.manageResolutions and parent/agenda validation; Text CRUD requires a started scheduled meeting. Draft, not-started, completed and cancelled meetings are rejected. Other existing validation and linked-entity protections remain. Existing-task linking is disabled: nonempty task_id returns409. Existing historical links are preserved, including when null task_id is submitted. A resolution with an execution plan cannot change its type. Use PUT order endpoint for drag/drop. A meeting must have non-null started_at and scheduled status for resolution management and execution-plan registration.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3308,7 +3284,7 @@
           "can:manageResolutions,meeting"
         ],
         "x-required-permissions": [],
-        "x-policy": "MeetingPolicy.manageResolutions for this meeting; resolution must belong to it; scheduled meetings only.",
+        "x-policy": "MeetingPolicy.manageResolutions for this meeting; resolution must belong to it; started scheduled meetings only.",
         "responses": {
           "200": {
             "description": "Successful operation; existing resource and policy rules apply.",
@@ -3352,7 +3328,7 @@
             }
           }
         },
-        "description": "Existing MeetingPolicy.manageResolutions and parent/agenda validation; draft and scheduled text CRUD supported. Completed/cancelled rejected. Draft cannot create/link tasks, including task_id in payload. Other existing validation and linked-entity protections remain.",
+        "description": "Existing MeetingPolicy.manageResolutions and parent/agenda validation; Text CRUD requires a started scheduled meeting. Draft, not-started, completed and cancelled meetings are rejected. Other existing validation and linked-entity protections remain. A meeting must have non-null started_at and scheduled status for resolution management and execution-plan registration.",
         "parameters": [
           {
             "name": "meeting",
@@ -3483,7 +3459,7 @@
             }
           }
         },
-        "description": "ثبت/ویرایش فرم اجرایی مصوبه در draft یا scheduled؛ رکورد واقعی ساخته نمی‌شود. تمام فرم‌ها پیش از اتمام لازم‌اند؛ بعد از اتمام و امضای همه، آخرین امضا خروجی‌ها را اتمی و دقیقاً یک‌بار ایجاد می‌کند. فرم ثبت‌شده بعد از اتمام قفل است. مسئول/پیگیری/ناظر تسک و مخاطب/رونوشت گزارش باید اعضای همین جلسه باشند. مجوزهای Task/Report موجود و قواعد سازمانی حفظ می‌شوند.",
+        "description": "ثبت/ویرایش فرم اجرایی مصوبه در draft یا scheduled؛ رکورد واقعی ساخته نمی‌شود. تمام فرم‌ها پیش از اتمام لازم‌اند؛ بعد از اتمام و امضای همه، آخرین امضا خروجی‌ها را اتمی و دقیقاً یک‌بار ایجاد می‌کند. فرم ثبت‌شده بعد از اتمام قفل است. مسئول/پیگیری/ناظر تسک و مخاطب/رونوشت گزارش باید اعضای همین جلسه باشند. مجوزهای Task/Report موجود و قواعد سازمانی حفظ می‌شوند. A meeting must have non-null started_at and scheduled status for resolution management and execution-plan registration.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4094,7 +4070,7 @@
             }
           }
         },
-        "description": "ثبت/ویرایش فرم اجرایی مصوبه در draft یا scheduled؛ رکورد واقعی ساخته نمی‌شود. تمام فرم‌ها پیش از اتمام لازم‌اند؛ بعد از اتمام و امضای همه، آخرین امضا خروجی‌ها را اتمی و دقیقاً یک‌بار ایجاد می‌کند. فرم ثبت‌شده بعد از اتمام قفل است. مسئول/پیگیری/ناظر تسک و مخاطب/رونوشت گزارش باید اعضای همین جلسه باشند. مجوزهای Task/Report موجود و قواعد سازمانی حفظ می‌شوند.",
+        "description": "ثبت/ویرایش فرم اجرایی مصوبه در draft یا scheduled؛ رکورد واقعی ساخته نمی‌شود. تمام فرم‌ها پیش از اتمام لازم‌اند؛ بعد از اتمام و امضای همه، آخرین امضا خروجی‌ها را اتمی و دقیقاً یک‌بار ایجاد می‌کند. فرم ثبت‌شده بعد از اتمام قفل است. مسئول/پیگیری/ناظر تسک و مخاطب/رونوشت گزارش باید اعضای همین جلسه باشند. مجوزهای Task/Report موجود و قواعد سازمانی حفظ می‌شوند. A meeting must have non-null started_at and scheduled status for resolution management and execution-plan registration.",
         "requestBody": {
           "required": true,
           "content": {
@@ -15835,7 +15811,7 @@
       "put": {
         "operationId": "put_api_v1_meetings_meeting_resolutions_order",
         "summary": "Reorder all meeting resolutions",
-        "description": "Atomic ordering in draft/scheduled using existing manageResolutions policy. IDs must be distinct and exactly all resolutions of this meeting. Returns full fresh meeting. Numeric sort-order controls are removed from UI.",
+        "description": "Atomic ordering after meeting start and before completion using existing manageResolutions policy. IDs must be distinct and exactly all resolutions of this meeting. Returns full fresh meeting. Numeric sort-order controls are removed from UI. A meeting must have non-null started_at and scheduled status for resolution management and execution-plan registration.",
         "tags": [
           "meetings"
         ],
@@ -17225,6 +17201,209 @@
           }
         }
       }
+    },
+    "/api/v1/chat/push/config": {
+      "get": {
+        "operationId": "get_chat_push_config",
+        "summary": "Get Web Push availability and public VAPID key",
+        "tags": [
+          "chat"
+        ],
+        "security": [
+          {
+            "sanctum": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "public_key": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "public_key"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Inactive or unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/chat/push/subscriptions": {
+      "post": {
+        "operationId": "post_chat_push_subscription",
+        "summary": "Register the browser subscription for the authenticated user and current personal access token.",
+        "tags": [
+          "chat"
+        ],
+        "security": [
+          {
+            "sanctum": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048,
+                    "description": "HTTPS browser push endpoint from an allowed browser vendor."
+                  },
+                  "keys": {
+                    "type": "object",
+                    "required": [
+                      "p256dh",
+                      "auth"
+                    ],
+                    "properties": {
+                      "p256dh": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{87}$"
+                      },
+                      "auth": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{22}$"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "keys"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subscribed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "subscribed"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Inactive or unauthorized"
+          },
+          "422": {
+            "description": "Validation failure"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Push configuration unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_chat_push_subscription",
+        "summary": "Remove this browser subscription for the current token.",
+        "tags": [
+          "chat"
+        ],
+        "security": [
+          {
+            "sanctum": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048,
+                    "description": "HTTPS browser push endpoint from an allowed browser vendor."
+                  }
+                },
+                "required": [
+                  "endpoint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subscribed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "subscribed"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Inactive or unauthorized"
+          },
+          "422": {
+            "description": "Validation failure"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Push configuration unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -18460,7 +18639,7 @@
               },
               "manage_resolutions": {
                 "type": "boolean",
-                "description": "Existing MeetingPolicy.manageResolutions plus draft/scheduled status. Registration of task/report plans requires the corresponding module create permission."
+                "description": "Existing MeetingPolicy.manageResolutions plus scheduled status and a non-null started_at. Registration of task/report plans requires the corresponding module create permission."
               },
               "complete": {
                 "type": "boolean",
@@ -20787,7 +20966,7 @@
       "eligibility": "GET /api/v1/meetings/eligible-users; editing passes meeting_id and always uses original creator scope.",
       "duration": "Integer minutes unchanged on API; one displayed workday =480min. 1 day4h=720min. No historical duration conversion.",
       "summary": "Required, nonblank, max500 on creation, including draft; mandatory on publish.",
-      "resolutions": "Optional initial_resolutions title/description on POST meetings. Draft/scheduled text CRUD through existing resolution endpoints. Tasks/reports created only once scheduled.",
+      "resolutions": "Initial resolutions are prohibited on meeting creation. Manage resolutions only after actual start (started_at) and before completion; existing records remain readable.",
       "views": "attendees[].is_viewed + viewed_at from existing meeting_acknowledgements; explicit existing POST view behavior retained. Reading metadata or signing does not manufacture views.",
       "signatures": "Non-null new duration included in content hash; historical null duration omitted from snapshot to preserve old versions. No legacy data backfill.",
       "missing_item_9": "User item9 was blank; no extra rule inferred."

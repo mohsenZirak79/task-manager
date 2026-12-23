@@ -99,7 +99,9 @@ class TaskExecutionTeamTest extends TestCase
         Sanctum::actingAs($this->leader);
         $this->postJson($url.'/status', ['status' => 'in_progress'])->assertOk();
         Sanctum::actingAs($this->member);
-        $this->patchJson($url.'/planning-items/'.$mine->id, ['progress_percentage' => 50])->assertOk()->assertJsonPath('data.task.progress_percentage', 25);
+        $this->patchJson($url.'/planning-items/'.$mine->id, ['progress_percentage' => 50])->assertOk()->assertJsonPath('data.task.progress_percentage', 25)
+            ->assertJsonPath('data.task.planning_items.0.assignee_user_id', $this->member->id)
+            ->assertJsonPath('data.task.planning_items.0.assignee.id', $this->member->id);
         $this->patchJson($url.'/planning-items/'.$other->id, ['progress_percentage' => 100])->assertForbidden();
         $this->postJson($url.'/progress', ['progress_percentage' => 100])->assertForbidden();
         $this->postJson($url.'/reject', ['reason' => 'رد'])->assertForbidden();

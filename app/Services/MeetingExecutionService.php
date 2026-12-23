@@ -26,8 +26,8 @@ class MeetingExecutionService
             $meeting = Meeting::query()->lockForUpdate()->findOrFail($meeting->id);
             Gate::forUser($actor)->authorize('manageResolutions', $meeting);
             $resolution = MeetingResolution::query()->where('meeting_id', $meeting->id)->lockForUpdate()->findOrFail($resolution->id);
-            if (! in_array($meeting->status, [MeetingStatus::Draft, MeetingStatus::Scheduled], true)) {
-                throw new ConflictHttpException('فرم اجرایی مصوبه باید پیش از اتمام جلسه ثبت شود.');
+            if (! $meeting->isResolutionEditable()) {
+                throw new ConflictHttpException('فرم اجرایی مصوبه باید پس از شروع و پیش از اتمام جلسه ثبت شود.');
             }
             if ($resolution->resolution_type->value !== $kind || $resolution->task_id || $resolution->report()->exists()) {
                 throw new ConflictHttpException('نوع مصوبه یا ارتباط ثبت‌شده با این عملیات سازگار نیست.');

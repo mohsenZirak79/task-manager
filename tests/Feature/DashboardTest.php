@@ -351,7 +351,7 @@ class DashboardTest extends TestCase
         $this->patchJson("/api/v1/reports/$id", ['title' => 'Renamed'])->assertOk()->assertJsonPath('data.report.action_type', 'needs_review');
         $this->patchJson("/api/v1/reports/$id", ['action_type' => null])->assertOk()->assertJsonPath('data.report.action_type', null);
         $this->postJson('/api/v1/reports', [...$payload, 'action_type' => 'needs_instruction'])->assertCreated()->assertJsonPath('data.report.action_type', 'needs_instruction');
-        $meeting = $this->meeting($actor, ['status' => 'scheduled']);
+        $meeting = $this->meeting($actor, ['status' => 'scheduled', 'started_at' => now()]);
         $resolution = MeetingResolution::create(['meeting_id' => $meeting->id, 'title' => 'Report resolution',
             'resolution_type' => 'report', 'created_by' => $actor->id, 'sort_order' => 1]);
         $meeting->attendees()->attach($actor);

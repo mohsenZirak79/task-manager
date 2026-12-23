@@ -37,7 +37,7 @@ class MeetingExecutionTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-01T08:00:00Z'));
         $this->chair = User::factory()->admin()->create();
         $this->member = User::factory()->create();
-        $this->meeting = Meeting::create(['title' => 'جلسه اجرایی', 'short_description' => 'خلاصه', 'status' => 'scheduled', 'created_by' => $this->chair->id, 'chairman_user_id' => $this->chair->id, 'secretary_user_id' => $this->member->id]);
+        $this->meeting = Meeting::create(['title' => 'جلسه اجرایی', 'short_description' => 'خلاصه', 'status' => 'scheduled', 'started_at' => now(), 'created_by' => $this->chair->id, 'chairman_user_id' => $this->chair->id, 'secretary_user_id' => $this->member->id]);
         $this->meeting->attendees()->attach([$this->chair->id, $this->member->id]);
         $this->taskResolution = $this->meeting->resolutions()->create(['title' => 'اجرای کار', 'resolution_type' => 'task', 'created_by' => $this->chair->id, 'sort_order' => 0]);
         $this->reportResolution = $this->meeting->resolutions()->create(['title' => 'گزارش کار', 'resolution_type' => 'report', 'created_by' => $this->chair->id, 'sort_order' => 1]);

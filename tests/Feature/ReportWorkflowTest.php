@@ -37,7 +37,7 @@ class ReportWorkflowTest extends TestCase
         $this->recipient = User::factory()->create();
         $this->cc = User::factory()->create();
         $this->meeting = Meeting::query()->create([
-            'title' => 'جلسه', 'status' => MeetingStatus::Scheduled, 'created_by' => $this->admin->id,
+            'title' => 'جلسه', 'status' => MeetingStatus::Scheduled, 'started_at' => now(), 'created_by' => $this->admin->id,
         ]);
         $resolution = $this->meeting->resolutions()->create([
             'title' => 'مصوبه', 'resolution_type' => MeetingResolutionType::Report, 'created_by' => $this->admin->id,
