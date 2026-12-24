@@ -106,8 +106,21 @@ class TaskPolicy
         return $this->visibility->canReviewRequest($user, $task, Permissions::TASKS_REJECT);
     }
 
-    public function changeStatus(User $user, Task $task): bool
+    public function start(User $user, Task $task): bool
     {
+        return $task->status === TaskStatus::ReadyToStart
+            && ($this->changeStatus($user, $task)
+                || ((! $task->transferred_at || $task->assignee_viewed_at !== null)
+                    && $user->hasPermission(Permissions::TASKS_VIEW)
+                    && app(TaskTeamService::class)->isMember($user, $task)));
+    }
+
+    public function changeStatus(User $user, Task $task, ?TaskStatus $target = null): bool
+    {
+        if ($target === TaskStatus::InProgress && $task->status === TaskStatus::ReadyToStart) {
+            return $this->start($user, $task);
+        }
+
         if ($task->transferred_at || ($task->relationLoaded('teamMembers') ? $task->teamMembers->isNotEmpty() : $task->teamMembers()->exists())) {
             return $user->hasPermission(Permissions::TASKS_UPDATE_STATUS)
                 && app(TaskTeamService::class)->isLeader($user, $task)

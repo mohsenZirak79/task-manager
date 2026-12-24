@@ -139,7 +139,11 @@ class TaskController extends Controller
     public function changeStatus(ChangeTaskStatusRequest $request, Task $task): JsonResponse
     {
         $status = TaskStatus::from($request->validated('status'));
-        Gate::authorize($status === TaskStatus::Closed ? 'close' : 'changeStatus', $task);
+        if ($status === TaskStatus::Closed) {
+            Gate::authorize('close', $task);
+        } else {
+            Gate::authorize('changeStatus', [$task, $status]);
+        }
         $task = $this->taskService->changeStatus(
             $task,
             $request->user(),

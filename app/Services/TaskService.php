@@ -408,6 +408,7 @@ class TaskService
             $task = Task::query()->lockForUpdate()->findOrFail($task->id);
 
             if ($status === TaskStatus::Closed) {
+                Gate::forUser($actor)->authorize('close', $task);
                 if ($task->submission_type !== TaskSubmissionType::Request
                     || $task->status !== TaskStatus::Rejected) {
                     throw new HttpException(409, 'فقط درخواست ردشده قابل بستن است.');
@@ -423,7 +424,7 @@ class TaskService
                 return $this->loadTask($task);
             }
 
-            Gate::forUser($actor)->authorize('changeStatus', $task);
+            Gate::forUser($actor)->authorize('changeStatus', [$task, $status]);
             if ($task->submission_type === TaskSubmissionType::Assignment) {
                 if ($task->status !== TaskStatus::ReadyToStart || $status !== TaskStatus::InProgress) {
                     throw new HttpException(409, 'تغییر وضعیت در این مرحله از گردش کار مجاز نیست.');

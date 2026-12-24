@@ -136,8 +136,7 @@ class TaskResource extends JsonResource
             'approve_assignment' => $pendingAssignment && $gate->allows('approve', $this->resource),
             'request_assignment_revision' => $pendingAssignment
                 && $gate->allows('requestRevision', $this->resource),
-            'start' => $this->status === TaskStatus::ReadyToStart
-                && $gate->allows('changeStatus', $this->resource),
+            'start' => $gate->allows('start', $this->resource),
             'update_planning_progress' => $hasPlanningItems
                 && in_array($this->status, [TaskStatus::ReadyToStart, TaskStatus::InProgress], true)
                 && $gate->allows('updatePlanningProgress', $this->resource),

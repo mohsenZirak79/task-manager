@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\AccessRole;
 use App\Models\Meeting;
 use App\Models\OrgPosition;
+use App\Models\Permission;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\Permissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -76,7 +79,7 @@ class TaskExecutionTeamTest extends TestCase
         $this->postJson('/api/v1/tasks/'.$id.'/acknowledge')->assertForbidden();
     }
 
-    public function test_team_member_only_acknowledges_and_updates_own_work_after_leader_starts(): void
+    public function test_team_member_can_start_and_update_only_their_own_work_after_acknowledging(): void
     {
         $task = $this->task();
         $mine = $task->planningItems()->create(['title' => 'کار من', 'weight' => 1, 'assignee_user_id' => $this->member->id]);
@@ -85,7 +88,8 @@ class TaskExecutionTeamTest extends TestCase
         Sanctum::actingAs($this->member);
         $actions = $this->getJson($url)->assertOk()->json('data.task.allowed_actions');
         $this->assertTrue($actions['acknowledge']);
-        foreach (['approve', 'reject', 'start', 'update_progress', 'update_planning', 'update_planning_progress', 'transfer', 'manage_team', 'comment'] as $action) {
+        $this->assertTrue($actions['start']);
+        foreach (['approve', 'reject', 'update_progress', 'update_planning', 'update_planning_progress', 'transfer', 'manage_team', 'comment'] as $action) {
             $this->assertFalse($actions[$action], $action);
         }
         $this->getJson('/api/v1/tasks?scope=assigned_to_me')->assertOk()->assertJsonPath('data.items.0.id', $task->id);
@@ -94,11 +98,10 @@ class TaskExecutionTeamTest extends TestCase
         $this->postJson($url.'/acknowledge')->assertOk();
         $this->assertSame($viewed, $task->teamMembers()->whereKey($this->member->id)->first()->pivot->viewed_at);
         $this->assertSame(1, $task->workflowHistory()->where('action', 'execution_viewed')->count());
-        $this->postJson($url.'/status', ['status' => 'in_progress'])->assertForbidden();
         $this->patchJson($url.'/planning-items/'.$mine->id, ['progress_percentage' => 50])->assertForbidden();
-        Sanctum::actingAs($this->leader);
-        $this->postJson($url.'/status', ['status' => 'in_progress'])->assertOk();
-        Sanctum::actingAs($this->member);
+        $this->postJson($url.'/status', ['status' => 'in_progress'])->assertOk()
+            ->assertJsonPath('data.task.allowed_actions.start', false);
+        $this->assertSame($this->member->id, $task->workflowHistory()->where('action', 'task_started')->value('actor_id'));
         $this->patchJson($url.'/planning-items/'.$mine->id, ['progress_percentage' => 50])->assertOk()->assertJsonPath('data.task.progress_percentage', 25)
             ->assertJsonPath('data.task.planning_items.0.assignee_user_id', $this->member->id)
             ->assertJsonPath('data.task.planning_items.0.assignee.id', $this->member->id);
@@ -112,6 +115,28 @@ class TaskExecutionTeamTest extends TestCase
         Sanctum::actingAs($this->outsider);
         $this->getJson($url)->assertForbidden();
         $this->postJson($url.'/acknowledge')->assertForbidden();
+    }
+
+    public function test_active_team_member_with_view_permission_can_start_but_cannot_complete_a_request(): void
+    {
+        $role = AccessRole::create(['name' => 'فقط مشاهده تسک', 'slug' => 'task-view-only']);
+        $role->permissions()->attach(Permission::query()->where('name', Permissions::TASKS_VIEW)->value('id'));
+        $this->junior->accessRoles()->sync([$role->id]);
+        $task = $this->task(type: 'request');
+        $url = '/api/v1/tasks/'.$task->id;
+
+        Sanctum::actingAs($this->outsider);
+        $this->postJson($url.'/status', ['status' => 'in_progress'])->assertForbidden();
+
+        Sanctum::actingAs($this->junior);
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.task.allowed_actions.start', true)
+            ->assertJsonPath('data.task.allowed_actions.change_status', false);
+        $this->postJson($url.'/status', ['status' => 'in_progress'])->assertOk()
+            ->assertJsonPath('data.task.status', 'in_progress');
+        $this->assertNotNull($task->fresh()->started_at);
+        $this->postJson($url.'/status', ['status' => 'completed'])->assertForbidden();
+        $this->postJson($url.'/status', ['status' => 'in_progress'])->assertForbidden();
     }
 
     public function test_transfer_replaces_leader_keeps_sender_and_follower_and_requires_view_before_start_for_both_types(): void
