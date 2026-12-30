@@ -8,12 +8,12 @@ use App\Http\Requests\ProjectQueryRequest;
 use App\Http\Requests\SaveProjectTagRequest;
 use App\Http\Resources\ReportResource;
 use App\Models\Tag;
-use App\Models\User;
 use App\Services\DashboardProjectStatistics;
 use App\Services\DashboardScheduleStatistics;
 use App\Services\ReportService;
 use App\Services\TagService;
 use App\Services\TaskVisibilityService;
+use App\Services\TaskWorkflowStatistics;
 use App\Support\Permissions;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,12 +25,7 @@ use Illuminate\Validation\ValidationException;
 
 class ProjectController extends Controller
 {
-    public function __construct(private TaskVisibilityService $visibility, private ReportService $reports, private DashboardProjectStatistics $progress, private DashboardScheduleStatistics $schedule, private TagService $tags) {}
-
-    private function assignments(User $user): Builder
-    {
-        return $this->visibility->visibleQuery($user)->where('submission_type', 'assignment');
-    }
+    public function __construct(private TaskVisibilityService $visibility, private ReportService $reports, private DashboardProjectStatistics $progress, private DashboardScheduleStatistics $schedule, private TagService $tags, private TaskWorkflowStatistics $workflow) {}
 
     private function tagsQuery(): Builder
     {
@@ -51,7 +46,8 @@ class ProjectController extends Controller
     {
         $ids = $this->ids($request);
 
-        return $this->assignments($request->user())->whereHas('tags', fn (Builder $q) => $q->whereIn('tags.id', $ids));
+        return $this->visibility->visibleQuery($request->user())
+            ->whereHas('tags', fn (Builder $q) => $q->whereIn('tags.id', $ids));
     }
 
     private function page($paginator, $items): JsonResponse
@@ -154,10 +150,11 @@ class ProjectController extends Controller
     public function summary(ProjectQueryRequest $request): JsonResponse
     {
         $query = $this->selected($request);
-        $counts = (clone $query)->selectRaw('status, COUNT(*) AS aggregate')->groupBy('status')->pluck('aggregate', 'status');
-        $total = (int) $counts->sum();
+        $counts = (clone $query)->selectRaw('status, COUNT(*) AS aggregate')->groupBy('status')->pluck('aggregate', 'status')->all();
+        $total = (int) array_sum($counts);
 
         return $this->ok(['progress_percentage' => $this->progress->average($query), 'tasks_count' => $total,
+            'task_workflow' => $this->workflow->build($counts),
             'task_statuses' => ['available' => true, 'total' => $total, 'items' => array_map(fn ($status) => ['key' => $status->value, 'label' => $status->label(), 'count' => (int) ($counts[$status->value] ?? 0), 'percentage' => $total ? round(($counts[$status->value] ?? 0) * 100 / $total, 2) : 0], TaskStatus::cases())],
             'task_schedule' => $this->schedule->build($query, CarbonImmutable::now('Asia/Tehran'))]);
     }
@@ -171,9 +168,9 @@ class ProjectController extends Controller
         if ($to = $request->validated('to_date')) {
             $query->where('due_date', '<=', $to);
         }
-        $page = $query->orderBy('due_date')->orderBy('id')->paginate($request->integer('per_page', 30));
+        $page = (clone $query)->orderBy('due_date')->orderBy('id')->paginate($request->integer('per_page', 30));
         $now = CarbonImmutable::now('Asia/Tehran');
-        $buckets = $this->schedule->classified($this->assignments($request->user())->whereKey($page->getCollection()->modelKeys()), $now)->pluck('bucket', 'id');
+        $buckets = $this->schedule->classified((clone $query)->whereKey($page->getCollection()->modelKeys()), $now)->pluck('bucket', 'id');
 
         return $this->page($page, $page->getCollection()->map(function ($task) use ($buckets) {
             $bucket = $buckets[$task->id] ?? null;

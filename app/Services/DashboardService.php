@@ -23,6 +23,7 @@ class DashboardService
         private readonly DashboardScheduleStatistics $schedule,
         private readonly DashboardProjectStatistics $projects,
         private readonly DashboardReadSnapshot $snapshot,
+        private readonly TaskWorkflowStatistics $workflow,
     ) {}
 
     public function build(User $actor, int $page, int $perPage): array
@@ -64,16 +65,7 @@ class DashboardService
                 'items' => $this->items(array_column(array_map(fn (TaskStatus $status) => ['key' => $status->value, 'label' => $status->label()], TaskStatus::cases()), 'label', 'key'), $counts, (int) array_sum($counts)),
             ];
             $data['task_schedule'] = $this->schedule->build($assignments, $now);
-            $data['task_workflow'] = $this->section(
-                ['creating' => 'در حال ایجاد', 'ready_to_start' => 'آماده انجام', 'in_progress' => 'در حال انجام'],
-                [
-                    'creating' => array_sum(array_intersect_key($counts, array_flip([
-                        TaskStatus::Draft->value, TaskStatus::PendingApproval->value, TaskStatus::RevisionRequested->value,
-                    ]))),
-                    'ready_to_start' => $counts[TaskStatus::ReadyToStart->value] ?? 0,
-                    'in_progress' => $counts[TaskStatus::InProgress->value] ?? 0,
-                ],
-            );
+            $data['task_workflow'] = $this->workflow->build($counts);
             $data['projects'] = $this->projects->build($assignments, $page, $perPage);
             $data['cards']['active_tasks'] = $this->card((clone $assignments)->whereIn('status', TaskStatus::dashboardValues('active_task', true))->count());
             $data['cards']['active_requests'] = $this->card((clone $visible)->where('submission_type', TaskSubmissionType::Request->value)->whereIn('status', TaskStatus::dashboardValues('active_request', true))->count());

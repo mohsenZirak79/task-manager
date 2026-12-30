@@ -38,7 +38,7 @@ class ProjectsTest extends TestCase
         return Task::create([...['title' => 'Task', 'created_by' => $user->id, 'requester_id' => $user->id, 'status' => 'in_progress', 'submission_type' => 'assignment', 'progress_percentage' => 20, 'due_date' => '2027-01-01', 'duration_minutes' => 481], ...$attributes]);
     }
 
-    public function test_union_progress_excludes_requests_and_does_not_double_count(): void
+    public function test_union_progress_includes_requests_and_does_not_double_count(): void
     {
         $user = User::factory()->admin()->create();
         Sanctum::actingAs($user);
@@ -49,10 +49,40 @@ class ProjectsTest extends TestCase
         $this->task($user, ['submission_type' => 'request', 'progress_percentage' => 100])->tags()->attach($a);
         $this->task($user, ['status' => 'draft', 'progress_percentage' => 100])->tags()->attach($b);
         $url = '/api/v1/projects/summary?tag_ids[]='.$a->id.'&tag_ids[]='.$b->id;
-        $this->getJson($url)->assertOk()->assertJsonPath('data.tasks_count', 3)->assertJsonPath('data.progress_percentage', 60)
+        $this->getJson($url)->assertOk()->assertJsonPath('data.tasks_count', 4)->assertJsonPath('data.progress_percentage', 73.33)
+            ->assertJsonPath('data.task_workflow.total', 3)
+            ->assertJsonPath('data.task_workflow.items.0.key', 'creating')
+            ->assertJsonPath('data.task_workflow.items.0.count', 1)
+            ->assertJsonPath('data.task_workflow.items.1.label', 'آماده انجام')
+            ->assertJsonPath('data.task_workflow.items.2.count', 2)
             ->assertJsonCount(count(TaskStatus::cases()), 'data.task_statuses.items');
-        $this->getJson('/api/v1/projects/timeline?tag_ids[]='.$a->id.'&per_page=1')->assertOk()->assertJsonPath('data.meta.total', 2)->assertJsonCount(1, 'data.items')
+        $this->getJson('/api/v1/projects/timeline?tag_ids[]='.$a->id.'&per_page=1')->assertOk()->assertJsonPath('data.meta.total', 3)->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.estimated_start_date', '2026-12-30');
+    }
+
+    public function test_project_shows_a_visible_in_progress_request_with_no_assignments(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $tag = Tag::create(['title' => 'Project overview']);
+        $request = $this->task($owner, ['submission_type' => 'request', 'due_date' => now('Asia/Tehran')->toDateString()]);
+        $request->teamMembers()->attach($member);
+        $request->tags()->attach($tag);
+        $this->task($owner, ['submission_type' => 'request'])->tags()->attach($tag);
+        Sanctum::actingAs($member);
+        $query = '?tag_ids[]='.$tag->id;
+
+        $this->getJson('/api/v1/projects/summary'.$query)->assertOk()
+            ->assertJsonPath('data.tasks_count', 1)
+            ->assertJsonPath('data.progress_percentage', 20)
+            ->assertJsonPath('data.task_workflow.total', 1)
+            ->assertJsonPath('data.task_workflow.items.2.key', 'in_progress')
+            ->assertJsonPath('data.task_workflow.items.2.percentage', 100)
+            ->assertJsonPath('data.task_schedule.items.1.count', 1);
+        $this->getJson('/api/v1/projects/timeline'.$query)->assertOk()
+            ->assertJsonPath('data.meta.total', 1)
+            ->assertJsonPath('data.items.0.id', $request->id)
+            ->assertJsonPath('data.items.0.schedule_status', 'critical');
     }
 
     public function test_authentication_permissions_and_private_records(): void

@@ -10,9 +10,10 @@ use Illuminate\Support\Facades\DB;
 class DashboardProjectStatistics
 {
     private const PROGRESS_SQL = 'COALESCE(AVG(CASE WHEN status = ? THEN 100 ELSE COALESCE(progress_percentage, 0) END), 0)';
-    public function average(Builder $assignments): float
+
+    public function average(Builder $tasks): float
     {
-        return round((float) (clone $assignments)->whereIn('status', TaskStatus::dashboardValues('project_eligible', true))
+        return round((float) (clone $tasks)->whereIn('status', TaskStatus::dashboardValues('project_eligible', true))
             ->selectRaw(self::PROGRESS_SQL.' AS average', [TaskStatus::Completed->value])->value('average'), 2, PHP_ROUND_HALF_UP);
     }
 
