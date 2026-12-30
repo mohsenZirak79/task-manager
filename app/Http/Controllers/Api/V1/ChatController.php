@@ -69,6 +69,7 @@ class ChatController extends Controller
             ->through(fn (ChatConversation $chat) => [
                 'id' => $chat->id,
                 'title' => $chat->title,
+                'is_personal' => $chat->isPersonal(),
                 'members' => $chat->members->map->only(['id', 'first_name', 'last_name', 'gender']),
                 'last_message' => $chat->lastMessage?->only(['id', 'sender_id', 'body', 'created_at']),
                 'unread_count' => (int) $chat->unread_count,
@@ -113,8 +114,26 @@ class ChatController extends Controller
         return response()->json([
             'id' => $chat->id,
             'title' => $chat->title,
+            'is_personal' => $chat->isPersonal(),
             'members' => $chat->members->map->only(['id', 'first_name', 'last_name', 'gender']),
         ]);
+    }
+
+    public function personal(Request $request): JsonResponse
+    {
+        return response()->json(['id' => $this->personalChat($request->user()->id)->id]);
+    }
+
+    private function personalChat(int $userId): ChatConversation
+    {
+        return DB::transaction(function () use ($userId): ChatConversation {
+            $chat = ChatConversation::query()->createOrFirst(['direct_key' => 'saved:'.$userId]);
+            if ($chat->wasRecentlyCreated) {
+                $chat->members()->attach($userId);
+            }
+
+            return $chat;
+        });
     }
 
     public function messages(Request $request, int $conversation): JsonResponse
@@ -127,7 +146,11 @@ class ChatController extends Controller
             ->orderByDesc('id')->limit(51)->get();
         $items = $rows->take(50);
 
-        return response()->json(['items' => $items->reverse()->values(), 'before' => $rows->count() > 50 ? $items->last()->id : null]);
+        return response()->json([
+            'items' => $items->reverse()->values(),
+            'before' => $rows->count() > 50 ? $items->last()->id : null,
+            'pinned_message' => $chat->pinnedMessage?->only(['id', 'body']),
+        ]);
     }
 
     public function send(Request $request, int $conversation): JsonResponse
@@ -136,19 +159,92 @@ class ChatController extends Controller
         $input = $request->validate([
             'body' => ['required', 'string', 'max:4000'],
             'reply_to_id' => ['nullable', 'integer', Rule::exists('chat_messages', 'id')->where('conversation_id', $chat->id)],
+            'mention_user_ids' => ['nullable', 'array', 'list', 'max:9'],
+            'mention_user_ids.*' => ['required', 'integer', 'distinct', Rule::notIn([$request->user()->id]),
+                Rule::exists('chat_members', 'user_id')->where('conversation_id', $chat->id)],
         ]);
-        $message = DB::transaction(function () use ($chat, $input, $request): ChatMessage {
+        if ($chat->direct_key !== null && ! empty($input['mention_user_ids'])) {
+            throw ValidationException::withMessages(['mention_user_ids' => 'منشن در گفتگوهای گروهی در دسترس است.']);
+        }
+
+        return $this->deliver($chat, $request->user()->id, [
+            'body' => trim($input['body']),
+            'reply_to_id' => $input['reply_to_id'] ?? null,
+            'mention_user_ids' => array_map('intval', $input['mention_user_ids'] ?? []),
+            'is_forwarded' => false,
+        ]);
+    }
+
+    public function forward(Request $request, int $conversation, int $message): JsonResponse
+    {
+        $chat = $this->conversations($request)->findOrFail($conversation);
+        $source = ChatMessage::where('conversation_id', $chat->id)->findOrFail($message);
+        $input = $request->validate([
+            'personal' => ['sometimes', 'prohibits:target_id', 'accepted'],
+            'target_id' => ['required_without:personal', 'integer', 'min:1'],
+        ]);
+        $userId = $request->user()->id;
+        $destination = isset($input['personal'])
+            ? $this->personalChat($userId)
+            : $this->conversations($request)->findOrFail($input['target_id']);
+
+        return $this->deliver($destination, $userId, ['body' => $source->body, 'is_forwarded' => true]);
+    }
+
+    public function deleteMessage(Request $request, int $conversation, int $message): JsonResponse
+    {
+        $chat = $this->conversations($request)->findOrFail($conversation);
+        DB::transaction(function () use ($chat, $message, $request): void {
             $locked = ChatConversation::lockForUpdate()->findOrFail($chat->id);
+            $row = ChatMessage::where('conversation_id', $locked->id)->findOrFail($message);
+            abort_unless($row->sender_id === $request->user()->id, 403);
+            $row->delete();
+            if ($locked->last_message_id === $row->id) {
+                $locked->last_message_id = ChatMessage::where('conversation_id', $locked->id)->max('id');
+            }
+            $locked->message_revision++;
+            $locked->save();
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function pin(Request $request, int $conversation): JsonResponse
+    {
+        $chat = $this->conversations($request)->findOrFail($conversation);
+        $input = $request->validate(['message_id' => ['present', 'nullable', 'integer', 'min:1']]);
+        DB::transaction(function () use ($chat, $input): void {
+            $locked = ChatConversation::lockForUpdate()->findOrFail($chat->id);
+            $id = $input['message_id'];
+            if ($id !== null) {
+                $id = ChatMessage::where('conversation_id', $locked->id)->findOrFail($id)->id;
+            }
+            if ($locked->pinned_message_id !== $id) {
+                $locked->pinned_message_id = $id;
+                $locked->message_revision++;
+                $locked->save();
+            }
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function deliver(ChatConversation $chat, int $userId, array $attributes): JsonResponse
+    {
+        $message = DB::transaction(function () use ($chat, $attributes, $userId): ChatMessage {
+            $locked = ChatConversation::lockForUpdate()->findOrFail($chat->id);
+            if (isset($attributes['reply_to_id']) && ! ChatMessage::where('conversation_id', $locked->id)->whereKey($attributes['reply_to_id'])->exists()) {
+                throw ValidationException::withMessages(['reply_to_id' => 'پیام اصلی دیگر در گفتگو وجود ندارد.']);
+            }
             $message = ChatMessage::create([
-                'conversation_id' => $locked->id, 'sender_id' => $request->user()->id, 'body' => trim($input['body']),
-                'reply_to_id' => $input['reply_to_id'] ?? null,
+                ...$attributes, 'conversation_id' => $locked->id, 'sender_id' => $userId,
             ]);
             $locked->update(['last_message_id' => $message->id]);
 
             return $message;
         });
 
-        if (app(ChatPushService::class)->enabled()) {
+        if (! $chat->isPersonal() && app(ChatPushService::class)->enabled()) {
             try {
                 SendChatPushNotification::dispatch($message->id)->onQueue('chat-push');
             } catch (\Throwable) {
@@ -195,7 +291,7 @@ class ChatController extends Controller
                 $revision = null;
                 $end = microtime(true) + 12;
                 while (! connection_aborted() && microtime(true) < $end) {
-                    $current = hash('sha256', (clone $query)->orderBy('id')->pluck('last_message_id', 'id')->toJson());
+                    $current = hash('sha256', (clone $query)->orderBy('id')->get(['id', 'last_message_id', 'message_revision'])->toJson());
                     if ($revision !== $current) {
                         echo "data: {$current}\n\n";
                         $revision = $current;

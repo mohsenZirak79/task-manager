@@ -8,7 +8,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ChatConversation extends Model
 {
-    protected $fillable = ['title', 'direct_key', 'last_message_id'];
+    protected $fillable = ['title', 'direct_key', 'last_message_id', 'pinned_message_id'];
+
+    public function isPersonal(): bool
+    {
+        return str_starts_with($this->direct_key ?? '', 'saved:');
+    }
 
     public function members(): BelongsToMany
     {
@@ -18,5 +23,10 @@ class ChatConversation extends Model
     public function lastMessage(): HasOne
     {
         return $this->hasOne(ChatMessage::class, 'id', 'last_message_id');
+    }
+
+    public function pinnedMessage(): HasOne
+    {
+        return $this->hasOne(ChatMessage::class, 'id', 'pinned_message_id');
     }
 }

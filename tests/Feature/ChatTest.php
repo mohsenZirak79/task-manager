@@ -77,4 +77,49 @@ class ChatTest extends TestCase
         $this->getJson("$url/$direct/messages")->assertNotFound();
         $this->postJson("$url/$group/messages", ['body' => '   '])->assertUnprocessable();
     }
+
+    public function test_message_actions_respect_group_membership_and_personal_chat_privacy(): void
+    {
+        [$alice, $bob, $charlie, $outsider] = User::factory()->count(4)->create()->all();
+        $url = '/api/v1/chat/conversations';
+        Sanctum::actingAs($alice);
+        $group = $this->postJson($url, ['member_ids' => [$bob->id, $charlie->id], 'title' => 'تیم'])
+            ->assertCreated()->json('id');
+        $direct = $this->postJson($url, ['member_ids' => [$bob->id]])->assertCreated()->json('id');
+        $messageUrl = "$url/$group/messages";
+        $this->postJson($messageUrl, ['body' => 'سلام', 'mention_user_ids' => [$outsider->id]])
+            ->assertUnprocessable()->assertJsonValidationErrors('mention_user_ids.0');
+        $this->postJson("$url/$direct/messages", ['body' => 'سلام', 'mention_user_ids' => [$bob->id]])
+            ->assertUnprocessable()->assertJsonValidationErrors('mention_user_ids');
+        $message = $this->postJson($messageUrl, ['body' => 'سلام تیم', 'mention_user_ids' => [$bob->id]])
+            ->assertCreated()->assertJsonPath('item.mention_user_ids.0', $bob->id)->json('item.id');
+        $this->putJson("$url/$direct/pin", ['message_id' => $message])->assertNotFound();
+        $this->putJson("$url/$group/pin", ['message_id' => $message])->assertOk();
+        $this->postJson("$messageUrl/$message/forward", ['target_id' => $direct])->assertCreated()
+            ->assertJsonPath('item.is_forwarded', true)->assertJsonPath('item.body', 'سلام تیم');
+        $personalMessage = $this->postJson("$messageUrl/$message/forward", ['personal' => true])
+            ->assertCreated()->json('item');
+        $personal = $personalMessage['conversation_id'];
+        $this->assertNull($personalMessage['mention_user_ids'] ?? null);
+        $this->postJson("$url/personal")->assertOk()->assertJsonPath('id', $personal);
+        $this->getJson("$url/$personal")->assertOk()->assertJsonPath('is_personal', true)
+            ->assertJsonCount(1, 'members');
+
+        Sanctum::actingAs($bob);
+        $this->getJson($messageUrl)->assertOk()->assertJsonPath('pinned_message.id', $message);
+        $this->deleteJson("$messageUrl/$message")->assertForbidden();
+        $this->getJson("$url/$personal/messages")->assertNotFound();
+        $this->postJson("$messageUrl/$message/forward", ['target_id' => $personal])->assertNotFound();
+
+        Sanctum::actingAs($outsider);
+        $this->putJson("$url/$group/pin", ['message_id' => null])->assertNotFound();
+        $this->postJson("$messageUrl/$message/forward", ['personal' => true])->assertNotFound();
+
+        Sanctum::actingAs($alice);
+        $this->deleteJson("$messageUrl/$message")->assertOk();
+        $this->getJson($messageUrl)->assertOk()->assertJsonCount(0, 'items')
+            ->assertJsonPath('pinned_message', null);
+        $this->getJson("$url/$personal/messages")->assertOk()->assertJsonPath('items.0.body', 'سلام تیم');
+        $this->assertDatabaseHas('chat_conversations', ['id' => $group, 'last_message_id' => null]);
+    }
 }

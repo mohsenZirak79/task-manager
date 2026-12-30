@@ -8,7 +8,6 @@ use App\Enums\TaskSubmissionType;
 use App\Models\MediaFile;
 use App\Models\OrgPosition;
 use App\Models\Report;
-use App\Models\Tag;
 use App\Models\Task;
 use App\Models\TaskPlanningItem;
 use App\Models\User;
@@ -24,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class TaskService
 {
-    public function __construct(private readonly TaskVisibilityService $visibility) {}
+    public function __construct(private readonly TaskVisibilityService $visibility, private readonly TagService $tags) {}
 
     public function listingQuery(array $filters, User $actor): Builder
     {
@@ -974,18 +973,7 @@ class TaskService
             return;
         }
 
-        $tagIds = collect($data['tags'] ?? [])
-            ->map(fn (string $title): string => trim($title))
-            ->filter()
-            ->unique(fn (string $title): string => mb_strtolower($title))
-            ->map(function (string $title): int {
-                $tag = Tag::query()->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])->first();
-
-                return ($tag ?? Tag::query()->firstOrCreate(['title' => $title]))->id;
-            })
-            ->all();
-
-        $task->tags()->sync($tagIds);
+        $this->tags->sync($task->tags(), $data['tags'] ?? []);
     }
 
     private function syncAttachments(Task $task, array $data, User $actor, bool $creating = false): void

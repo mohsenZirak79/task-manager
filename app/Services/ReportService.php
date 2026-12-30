@@ -9,7 +9,6 @@ use App\Models\MediaFile;
 use App\Models\Meeting;
 use App\Models\MeetingResolution;
 use App\Models\Report;
-use App\Models\Tag;
 use App\Models\Task;
 use App\Models\User;
 use App\Support\AccessRoles;
@@ -24,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class ReportService
 {
-    public function __construct(private readonly TaskVisibilityService $taskVisibility) {}
+    public function __construct(private readonly TaskVisibilityService $taskVisibility, private readonly TagService $tags) {}
 
     public function visibleQuery(User $actor): Builder
     {
@@ -312,16 +311,7 @@ class ReportService
             return;
         }
 
-        $tagIds = collect($data['tags'] ?? [])
-            ->map(fn (string $title): string => trim($title))
-            ->filter()
-            ->unique(fn (string $title): string => mb_strtolower($title))
-            ->map(function (string $title): int {
-                $tag = Tag::query()->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])->first();
-
-                return ($tag ?? Tag::query()->firstOrCreate(['title' => $title]))->id;
-            })->all();
-        $report->tags()->sync($tagIds);
+        $this->tags->sync($report->tags(), $data['tags'] ?? []);
     }
 
     private function ensureResolution(Meeting $meeting, MeetingResolution $resolution): void

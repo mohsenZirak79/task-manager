@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\TaskStatus;
+use App\Models\Meeting;
 use App\Models\Report;
 use App\Models\Tag;
 use App\Models\Task;
@@ -83,5 +84,95 @@ class ProjectsTest extends TestCase
         $this->getJson('/api/v1/projects/summary?tag_ids[]='.$a->id)->assertOk()
             ->assertJsonPath('data.tasks_count', 0)->assertJsonPath('data.progress_percentage', 0)->assertJsonPath('data.task_schedule.total', 0);
         $this->getJson('/api/v1/projects/reports?tag_ids[]='.$a->id)->assertOk()->assertJsonPath('data.meta.total', 0);
+    }
+
+    public function test_project_crud_uses_the_tag_catalog_and_preserves_existing_links(): void
+    {
+        $url = '/api/v1/projects/tags';
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $existing = Tag::create(['title' => 'Existing']);
+        $this->postJson($url, ['title' => 'New'])->assertForbidden();
+        $this->patchJson("$url/$existing->id", ['title' => 'Changed'])->assertForbidden();
+        $this->deleteJson("$url/$existing->id")->assertForbidden();
+
+        $admin = User::factory()->admin()->create();
+        Sanctum::actingAs($admin);
+        $this->postJson($url, ['title' => ' '])->assertUnprocessable()->assertJsonValidationErrors('title');
+        $tagId = $this->postJson($url, ['title' => '  New Project  '])
+            ->assertCreated()->assertJsonPath('data.tag.title', 'New Project')->json('data.tag.id');
+        $this->postJson($url, ['title' => 'new project'])->assertUnprocessable()->assertJsonValidationErrors('title');
+        $this->patchJson("$url/$tagId", ['title' => 'existing'])->assertUnprocessable()->assertJsonValidationErrors('title');
+        foreach (['task-tags', 'report-tags'] as $catalog) {
+            $this->getJson("/api/v1/$catalog?search=New")->assertOk()->assertJsonPath('data.items.0.id', $tagId);
+        }
+
+        $task = $this->task($user, ['submission_type' => 'request']);
+        $task->tags()->attach($tagId);
+        $report = Report::create(['title' => 'Report', 'short_description' => 'Summary', 'description' => 'Text', 'created_by' => $user->id, 'recipient_user_id' => $admin->id, 'status' => 'sent']);
+        $report->tags()->attach($tagId);
+        $this->patchJson("$url/$tagId", ['title' => 'Renamed'])->assertOk()->assertJsonPath('data.tag.id', $tagId);
+        $this->assertSame('Renamed', $task->tags()->firstOrFail()->title);
+        $this->assertSame('Renamed', $report->tags()->firstOrFail()->title);
+        $this->deleteJson("$url/$tagId")->assertConflict();
+        $task->tags()->detach($tagId);
+        $this->deleteJson("$url/$tagId")->assertConflict();
+        $report->tags()->detach($tagId);
+        $this->deleteJson("$url/$tagId")->assertOk();
+        $this->getJson("$url?tag_ids[]=$tagId")->assertOk()->assertJsonCount(0, 'data.items');
+    }
+
+    public function test_inactive_project_stays_in_history_and_cannot_receive_new_links(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $recipient = User::factory()->create();
+        Sanctum::actingAs($admin);
+        $tag = Tag::create(['title' => 'Project Alpha']);
+        $url = '/api/v1/projects/tags/'.$tag->id;
+        $task = ['title' => 'Draft task', 'submission_type' => 'assignment', 'tags' => [$tag->title]];
+        $report = ['title' => 'Report', 'short_description' => 'Summary', 'description' => 'Text', 'recipient_user_id' => $recipient->id, 'tags' => [$tag->title]];
+        $taskId = $this->postJson('/api/v1/tasks', $task)->assertCreated()->json('data.task.id');
+        $reportId = $this->postJson('/api/v1/reports', $report)->assertCreated()->json('data.report.id');
+        $this->getJson('/api/v1/projects/tags?tag_ids[]='.$tag->id)->assertOk()->assertJsonPath('data.items.0.in_use', true);
+
+        $this->patchJson($url, ['is_active' => false])->assertOk()->assertJsonPath('data.tag.is_active', false);
+        $this->deleteJson($url)->assertConflict();
+        foreach (['task-tags', 'report-tags'] as $catalog) {
+            $this->getJson("/api/v1/$catalog?search=Project")->assertOk()->assertJsonCount(0, 'data.items');
+        }
+        $this->postJson('/api/v1/tasks', [...$task, 'tags' => [' project alpha ']])
+            ->assertUnprocessable()->assertJsonValidationErrors('tags');
+        $this->postJson('/api/v1/tasks', [...$task, 'submission_type' => 'request', 'assignee_ids' => [$recipient->id]])
+            ->assertUnprocessable()->assertJsonValidationErrors('tags');
+        $this->postJson('/api/v1/reports', $report)->assertUnprocessable()->assertJsonValidationErrors('tags');
+        $this->assertDatabaseCount('tasks', 1);
+        $this->assertDatabaseCount('reports', 1);
+        $this->patchJson("/api/v1/tasks/$taskId", ['title' => 'Edited', 'tags' => [$tag->title]])
+            ->assertOk()->assertJsonPath('data.task.tags.0.id', $tag->id);
+        $this->patchJson("/api/v1/reports/$reportId", ['title' => 'Edited', 'tags' => [$tag->title]])
+            ->assertOk()->assertJsonPath('data.report.tags.0.id', $tag->id);
+        $this->getJson('/api/v1/projects/reports?tag_ids[]='.$tag->id)->assertOk()->assertJsonPath('data.meta.total', 1);
+
+        $this->patchJson($url, ['is_active' => true])->assertOk()->assertJsonPath('data.tag.is_active', true);
+        $this->postJson('/api/v1/tasks', $task)->assertCreated()->assertJsonPath('data.task.tags.0.id', $tag->id);
+    }
+
+    public function test_tag_in_a_pending_resolution_is_used_before_a_task_exists(): void
+    {
+        $admin = User::factory()->admin()->create();
+        Sanctum::actingAs($admin);
+        $tag = Tag::create(['title' => 'Project Alpha']);
+        $meeting = Meeting::create(['title' => 'Meeting', 'status' => 'scheduled', 'created_by' => $admin->id]);
+        $meeting->resolutions()->create([
+            'title' => 'Resolution', 'created_by' => $admin->id,
+            'execution_plan' => ['kind' => 'task', 'payload' => ['tags' => ['project ALPHA']]],
+        ]);
+        $url = '/api/v1/projects/tags/'.$tag->id;
+        $this->getJson('/api/v1/projects/tags?tag_ids[]='.$tag->id)->assertOk()
+            ->assertJsonPath('data.items.0.in_use', true)
+            ->assertJsonPath('data.items.0.has_pending_execution', true);
+        $this->deleteJson($url)->assertConflict();
+        $this->patchJson($url, ['title' => 'Other'])->assertConflict();
+        $this->patchJson($url, ['is_active' => false])->assertOk()->assertJsonPath('data.tag.is_active', false);
     }
 }

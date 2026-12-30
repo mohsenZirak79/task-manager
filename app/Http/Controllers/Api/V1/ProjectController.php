@@ -5,22 +5,27 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\TaskStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProjectQueryRequest;
+use App\Http\Requests\SaveProjectTagRequest;
 use App\Http\Resources\ReportResource;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\DashboardProjectStatistics;
 use App\Services\DashboardScheduleStatistics;
 use App\Services\ReportService;
+use App\Services\TagService;
 use App\Services\TaskVisibilityService;
 use App\Support\Permissions;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class ProjectController extends Controller
 {
-    public function __construct(private TaskVisibilityService $visibility, private ReportService $reports, private DashboardProjectStatistics $progress, private DashboardScheduleStatistics $schedule) {}
+    public function __construct(private TaskVisibilityService $visibility, private ReportService $reports, private DashboardProjectStatistics $progress, private DashboardScheduleStatistics $schedule, private TagService $tags) {}
 
     private function assignments(User $user): Builder
     {
@@ -63,9 +68,87 @@ class ProjectController extends Controller
         if ($search = $request->validated('search')) {
             $query->where('title', 'like', '%'.$search.'%');
         }
+        $canManage = $request->user()->hasPermission(Permissions::PROJECT_UPDATE)
+            || $request->user()->hasPermission(Permissions::PROJECT_DELETE);
+        if ($canManage) {
+            $query->withExists(['tasks', 'reports']);
+        }
         $page = $query->orderBy('title')->orderBy('id')->paginate($request->integer('per_page', 20));
+        $pending = $canManage ? $this->tags->pendingTitles($page->getCollection()->pluck('title')->all()) : [];
 
-        return $this->page($page, $page->getCollection()->map(fn ($tag) => ['id' => $tag->id, 'title' => $tag->title]));
+        return $this->page($page, $page->getCollection()->map(fn (Tag $tag) => [
+            ...$tag->only(['id', 'title', 'is_active']),
+            ...($canManage ? [
+                'in_use' => $tag->tasks_exists || $tag->reports_exists || isset($pending[mb_strtolower($tag->title)]),
+                'has_pending_execution' => isset($pending[mb_strtolower($tag->title)]),
+            ] : []),
+        ]));
+    }
+
+    public function storeTag(SaveProjectTagRequest $request): JsonResponse
+    {
+        $tag = $this->saveTag(new Tag, $request->validated('title'));
+
+        return $this->ok(['tag' => $tag->only(['id', 'title', 'is_active'])], 'پروژه ایجاد شد.', 201);
+    }
+
+    public function updateTag(SaveProjectTagRequest $request, Tag $tag): JsonResponse
+    {
+        $fields = $request->validated();
+        $tag = DB::transaction(function () use ($tag, $fields): Tag {
+            $locked = Tag::query()->lockForUpdate()->findOrFail($tag->id);
+            if (array_key_exists('is_active', $fields)) {
+                $locked->is_active = $fields['is_active'];
+            }
+            if (isset($fields['title']) && $fields['title'] !== $locked->title) {
+                abort_if($this->tags->pendingTitles([$locked->title]) !== [], 409, 'این تگ در فرم اجرایی یک مصوبه ثبت شده است. پس از ساخت خروجی مصوبه، عنوان آن را تغییر دهید.');
+
+                return $this->saveTag($locked, $fields['title']);
+            }
+            $locked->save();
+
+            return $locked;
+        });
+
+        $message = array_key_exists('is_active', $fields)
+            ? ($tag->is_active ? 'پروژه فعال شد.' : 'پروژه غیرفعال شد.')
+            : 'عنوان پروژه ذخیره شد.';
+
+        return $this->ok(['tag' => $tag->only(['id', 'title', 'is_active'])], $message);
+    }
+
+    public function destroyTag(Tag $tag): JsonResponse
+    {
+        DB::transaction(function () use ($tag): void {
+            $locked = Tag::query()->lockForUpdate()->findOrFail($tag->id);
+            $linked = DB::table('tag_task')->where('tag_id', $locked->id)->exists()
+                || DB::table('report_tag')->where('tag_id', $locked->id)->exists()
+                || $this->tags->pendingTitles([$locked->title]) !== [];
+            abort_if($linked, 409, 'این پروژه در حال استفاده است. می‌توانید آن را غیرفعال کنید.');
+            $locked->delete();
+        });
+
+        return $this->ok([], 'پروژه حذف شد.');
+    }
+
+    private function saveTag(Tag $tag, string $title): Tag
+    {
+        $sameTitle = Tag::query()->whereRaw('LOWER(title) = ?', [mb_strtolower($title)]);
+        if ($tag->exists) {
+            $sameTitle->whereKeyNot($tag->id);
+        }
+        $duplicate = ['title' => 'پروژه‌ای با این عنوان وجود دارد.'];
+        if ($sameTitle->exists()) {
+            throw ValidationException::withMessages($duplicate);
+        }
+        try {
+            $tag->title = $title;
+            $tag->save();
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages($duplicate);
+        }
+
+        return $tag;
     }
 
     public function summary(ProjectQueryRequest $request): JsonResponse
@@ -121,8 +204,8 @@ class ProjectController extends Controller
         return $this->page($page, ReportResource::collection($page->getCollection()));
     }
 
-    private function ok(array $data): JsonResponse
+    private function ok(array $data, string $message = 'اطلاعات پروژه‌ها', int $status = 200): JsonResponse
     {
-        return response()->json(['success' => true, 'message' => 'اطلاعات پروژه‌ها', 'data' => $data]);
+        return response()->json(['success' => true, 'message' => $message, 'data' => $data], $status);
     }
 }

@@ -48,6 +48,12 @@ final class Permissions
 
     public const TASKS_MANAGE_COMMENTS = 'tasks:manage_comments';
 
+    public const PROJECT_CREATE = 'project:create';
+
+    public const PROJECT_UPDATE = 'project:update';
+
+    public const PROJECT_DELETE = 'project:delete';
+
     public const MEETINGS_VIEW = 'meetings:view';
 
     public const MEETINGS_CREATE = 'meetings:create';
@@ -92,6 +98,9 @@ final class Permissions
             self::TASKS_VIEW_ALL => 'View all tasks across management scope',
             self::TASKS_COMMENT => 'Create comments and reactions on visible tasks',
             self::TASKS_MANAGE_COMMENTS => 'Delete comments by other users in management scope',
+            self::PROJECT_CREATE => 'Create organizational project tags',
+            self::PROJECT_UPDATE => 'Rename organizational project tags',
+            self::PROJECT_DELETE => 'Delete unused organizational project tags',
             self::MEETINGS_VIEW => 'View permitted meetings',
             self::MEETINGS_CREATE => 'Create meetings',
             self::MEETINGS_UPDATE => 'Update permitted meetings',

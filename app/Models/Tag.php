@@ -7,7 +7,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Tag extends Model
 {
-    protected $fillable = ['title'];
+    protected $fillable = ['title', 'is_active'];
+
+    protected $attributes = ['is_active' => true];
+
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean'];
+    }
 
     public function tasks(): BelongsToMany
     {

@@ -18,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class MeetingExecutionService
 {
-    public function __construct(private readonly TaskService $tasks, private readonly ReportService $reports, private readonly MeetingSignatureContent $content) {}
+    public function __construct(private readonly TaskService $tasks, private readonly ReportService $reports, private readonly MeetingSignatureContent $content, private readonly TagService $tags) {}
 
     public function save(Meeting $meeting, MeetingResolution $resolution, array $payload, User $actor, string $kind): MeetingResolution
     {
@@ -50,6 +50,7 @@ class MeetingExecutionService
             if ($current && $current['actor_id'] === $actor->id && $current['payload'] == $payload) {
                 return $resolution->load(['task', 'report']);
             }
+            $this->tags->validateNewLinks($payload['tags'] ?? []);
             $resolution->update(['execution_plan' => ['kind' => $kind, 'payload' => $payload, 'actor_id' => $actor->id, 'registered_at' => now()->toISOString()]]);
             $this->refreshVersion($meeting);
 

@@ -13,6 +13,7 @@ class TaskTagController extends Controller
     public function index(IndexTaskTagRequest $request): JsonResponse
     {
         $tags = Tag::query()
+            ->where('is_active', true)
             ->when($request->validated('search'), fn ($query, string $search) => $query->where('title', 'like', "%{$search}%"))
             ->orderBy('title')
             ->paginate((int) ($request->validated('per_page') ?? 15));

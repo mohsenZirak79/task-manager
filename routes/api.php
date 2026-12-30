@@ -41,6 +41,9 @@ Route::prefix('v1')->group(function (): void {
             Route::get('dashboard', DashboardController::class);
             Route::prefix('projects')->middleware('permission:'.Permissions::TASKS_VIEW)->controller(ProjectController::class)->group(function (): void {
                 Route::get('tags', 'tags');
+                Route::post('tags', 'storeTag')->middleware('permission:'.Permissions::PROJECT_CREATE);
+                Route::patch('tags/{tag}', 'updateTag')->whereNumber('tag')->middleware('permission:'.Permissions::PROJECT_UPDATE);
+                Route::delete('tags/{tag}', 'destroyTag')->whereNumber('tag')->middleware('permission:'.Permissions::PROJECT_DELETE);
                 Route::get('summary', 'summary');
                 Route::get('timeline', 'timeline');
                 Route::get('reports', 'reports');
@@ -56,9 +59,13 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('stream', 'stream')->middleware('throttle:20,1,chat-stream:');
                 Route::get('conversations', 'index');
                 Route::post('conversations', 'store')->middleware('throttle:20,1,chat-create:');
+                Route::post('conversations/personal', 'personal')->middleware('throttle:20,1,chat-create:');
                 Route::get('conversations/{conversation}', 'show')->whereNumber('conversation');
                 Route::get('conversations/{conversation}/messages', 'messages')->whereNumber('conversation');
                 Route::post('conversations/{conversation}/messages', 'send')->whereNumber('conversation')->middleware('throttle:60,1,chat-send:');
+                Route::post('conversations/{conversation}/messages/{message}/forward', 'forward')->whereNumber(['conversation', 'message'])->middleware('throttle:60,1,chat-send:');
+                Route::delete('conversations/{conversation}/messages/{message}', 'deleteMessage')->whereNumber(['conversation', 'message']);
+                Route::put('conversations/{conversation}/pin', 'pin')->whereNumber('conversation');
                 Route::post('conversations/{conversation}/read', 'read')->whereNumber('conversation');
             });
             Route::post('uploads/images', [UploadController::class, 'image']);

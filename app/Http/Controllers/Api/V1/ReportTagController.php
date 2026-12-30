@@ -13,6 +13,7 @@ class ReportTagController extends Controller
     public function index(IndexTaskTagRequest $request): JsonResponse
     {
         $tags = Tag::query()
+            ->where('is_active', true)
             ->when($request->validated('search'), fn ($query, $search) => $query->where('title', 'like', "%{$search}%"))
             ->orderBy('title')
             ->paginate($request->validated('per_page', 20));
